@@ -63,6 +63,23 @@ export class GameScene extends Phaser.Scene {
       this.game.events.emit(EVT.GEO, geoState.carried);
     });
     this.game.events.emit(EVT.GEO, geoState.carried);
+
+    this.player.safeGroundValidator = (x, y) =>
+      this.level.spikes.getTilesWithinWorldXY(x - 16, y - 16, 32, 40)
+        .every(t => t.index !== 17);
+    this.physics.add.overlap(this.player, this.enemies, (_p, e) => {
+      if (this.player.takeDamage((e as Enemy).x)) this.emitHp();
+    });
+    this.emitHp();
+  }
+
+  private emitHp() { this.game.events.emit(EVT.HP, this.player.hp); }
+
+  private playerTouchingSpikes(): boolean {
+    const b = this.player.body as Phaser.Physics.Arcade.Body;
+    return this.level.spikes
+      .getTilesWithinWorldXY(b.x, b.y, b.width, b.height)
+      .some(t => t.index === 17);
   }
 
   private spikesUnderNail(): boolean {
@@ -77,5 +94,12 @@ export class GameScene extends Phaser.Scene {
     this.nail.follow();
     if (this.nail.active && this.nail.dir === 'down' && this.spikesUnderNail())
       this.player.pogo();
+    if (this.playerTouchingSpikes() && !this.player.invulnerable && !this.player.deadFlag) {
+      if (this.player.takeDamage(this.player.x - this.player.facing)) {
+        this.emitHp();
+        if (this.player.hp > 0)
+          this.time.delayedCall(250, () => this.player.hazardRespawn());
+      }
+    }
   }
 }

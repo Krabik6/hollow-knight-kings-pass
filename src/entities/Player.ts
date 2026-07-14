@@ -9,6 +9,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   hurtFlag = false;
   deadFlag = false;
   nail!: NailHitbox; // assigned by GameScene
+  safeGroundValidator: (x: number, y: number) => boolean = () => true; // assigned by GameScene
+  hp = CONFIG.PLAYER_MAX_HP;
+  private invulnUntil = -Infinity;
+  private safeGround = new Phaser.Math.Vector2();
   protected lastGroundedAt = 0;
   private jumpBufferedAt = -Infinity;
   private lastAttackAt = -Infinity;
@@ -39,6 +43,37 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     };
     this.createAnims();
     this.play('knight-idle');
+    this.safeGround.set(x, y);
+  }
+
+  get invulnerable() { return this.scene.time.now < this.invulnUntil; }
+
+  takeDamage(fromX: number): boolean {
+    if (this.invulnerable || this.deadFlag) return false;
+    this.hp--;
+    this.invulnUntil = this.scene.time.now + CONFIG.IFRAMES_MS;
+    this.hurtFlag = true;
+    this.setVelocity(Math.sign(this.x - fromX) * CONFIG.KNOCKBACK_X, CONFIG.KNOCKBACK_Y);
+    this.scene.tweens.add({ targets: this, alpha: 0.3, yoyo: true, repeat: 7,
+      duration: CONFIG.IFRAMES_MS / 16 });
+    this.scene.time.delayedCall(300, () => {
+      this.hurtFlag = false;
+      if (this.state === 'hurt') this.state = 'idle';
+    });
+    if (this.hp <= 0) this.deadFlag = true;
+    return true;
+  }
+
+  private trackSafeGround() {
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    if (body.blocked.down && Math.abs(body.velocity.x) < 1 &&
+        this.safeGroundValidator(this.x, this.y))
+      this.safeGround.set(this.x, this.y);
+  }
+
+  hazardRespawn() {
+    this.setPosition(this.safeGround.x, this.safeGround.y);
+    this.setVelocity(0, 0);
   }
 
   private createAnims() {
@@ -96,6 +131,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (onGround) this.lastGroundedAt = time;
     if (inp.jumpPressed) this.jumpBufferedAt = time;
     if (this.nail) this.tryAttack(time, inp);
+    this.trackSafeGround();
 
     const inRecoil = time < this.recoilUntil;
     if (this.state !== 'hurt') {
