@@ -8,6 +8,7 @@ import { Vengefly } from '../entities/enemies/Vengefly';
 import { nailDamage } from '../logic/damage';
 import { GeoState } from '../logic/geo';
 import { Geo } from '../entities/Geo';
+import { Shade } from '../entities/Shade';
 import { EVT } from '../config';
 
 export class GameScene extends Phaser.Scene {
@@ -16,6 +17,8 @@ export class GameScene extends Phaser.Scene {
   nail!: NailHitbox;
   enemies!: Phaser.GameObjects.Group;
   geoGroup!: Phaser.GameObjects.Group;
+  shade?: Shade;
+  private dying = false;
 
   constructor() { super('game'); }
 
@@ -70,6 +73,30 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.player, this.enemies, (_p, e) => {
       if (this.player.takeDamage((e as Enemy).x)) this.emitHp();
     });
+
+    this.dying = false;
+    this.shade = undefined;
+    const shadePos = this.registry.get('shadePos') as { x: number; y: number } | null;
+    if (shadePos && geoState.shadeAlive) {
+      this.shade = new Shade(this, shadePos.x, shadePos.y, this.player);
+      this.physics.add.overlap(this.nail, this.shade, () => {
+        if (!this.nail.active || !this.shade?.active) return;
+        const hasFury = (this.registry.get('hasFury') as boolean) ?? false;
+        if (this.shade.hit(nailDamage(hasFury))) {
+          if (this.nail.dir === 'down') this.player.pogo();
+          else if (this.nail.dir !== 'up') this.player.recoil();
+        }
+      });
+      this.physics.add.overlap(this.player, this.shade, () => {
+        if (this.shade?.active && this.player.takeDamage(this.shade.x)) this.emitHp();
+      });
+    }
+    this.events.on('shade-killed', ({ x, y }: { x: number; y: number }) => {
+      const recovered = geoState.onShadeKilled();
+      this.registry.set('shadePos', null);
+      Geo.burst(this, x, y, recovered, this.geoGroup);
+    });
+
     this.emitHp();
   }
 
@@ -100,6 +127,22 @@ export class GameScene extends Phaser.Scene {
         if (this.player.hp > 0)
           this.time.delayedCall(250, () => this.player.hazardRespawn());
       }
+    }
+    if (this.player.deadFlag && !this.dying) {
+      this.dying = true;
+      this.player.play('knight-death');
+      this.player.setVelocity(0, 0);
+      (this.player.body as Phaser.Physics.Arcade.Body).setEnable(false);
+      this.game.events.emit(EVT.PLAYER_DIED);
+      const geoState = this.registry.get('geoState') as GeoState;
+      geoState.onDeath();
+      this.registry.set('shadePos', { x: this.player.x, y: this.player.y });
+      this.game.events.emit(EVT.GEO, 0);
+      this.cameras.main.fadeOut(900, 0, 0, 0);
+      this.cameras.main.once('camerafadeoutcomplete', () => {
+        this.cameras.main.resetFX();
+        this.scene.restart();
+      });
     }
   }
 }

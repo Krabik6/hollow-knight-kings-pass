@@ -15,10 +15,19 @@ export class UIScene extends Phaser.Scene {
     this.geoText = this.add.text(26, 34, '0', { fontSize: '12px', color: '#e8eef2' });
     this.game.events.on(EVT.GEO, this.onGeo, this);
     this.game.events.on(EVT.HP, this.onHp, this);
+    this.game.events.on(EVT.PLAYER_DIED, this.onDeath, this);
     this.events.once('shutdown', () => {
       this.game.events.off(EVT.GEO, this.onGeo, this);
       this.game.events.off(EVT.HP, this.onHp, this);
+      this.game.events.off(EVT.PLAYER_DIED, this.onDeath, this);
     });
+  }
+
+  private onDeath() {
+    const t = this.add.text(320, 170, 'YOU DIED', { fontSize: '24px', color: '#e8eef2' })
+      .setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, duration: 700, yoyo: true, hold: 900,
+      onComplete: () => t.destroy() });
   }
 
   private onGeo(n: number) { this.geoText.setText(String(n)); }
