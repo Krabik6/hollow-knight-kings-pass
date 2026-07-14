@@ -24,5 +24,6 @@ export class BootScene extends Phaser.Scene {
 
   create() {
     this.scene.start('game');
+    this.scene.launch('ui'); // parallel HUD scene, survives game restarts
   }
 }

@@ -6,12 +6,16 @@ import { Enemy } from '../entities/enemies/Enemy';
 import { Crawlid } from '../entities/enemies/Crawlid';
 import { Vengefly } from '../entities/enemies/Vengefly';
 import { nailDamage } from '../logic/damage';
+import { GeoState } from '../logic/geo';
+import { Geo } from '../entities/Geo';
+import { EVT } from '../config';
 
 export class GameScene extends Phaser.Scene {
   level!: LevelData;
   player!: Player;
   nail!: NailHitbox;
   enemies!: Phaser.GameObjects.Group;
+  geoGroup!: Phaser.GameObjects.Group;
 
   constructor() { super('game'); }
 
@@ -45,6 +49,20 @@ export class GameScene extends Phaser.Scene {
       if (this.nail.dir === 'down') this.player.pogo();
       else if (this.nail.dir !== 'up') this.player.recoil();
     });
+
+    if (!this.registry.has('geoState') || !this.registry.get('geoState'))
+      this.registry.set('geoState', new GeoState());
+    const geoState = this.registry.get('geoState') as GeoState;
+    this.geoGroup = this.add.group();
+    this.physics.add.collider(this.geoGroup, this.level.terrain);
+    this.events.on('enemy-died', ({ x, y, geo }: { x: number; y: number; geo: number }) =>
+      Geo.burst(this, x, y, geo, this.geoGroup));
+    this.physics.add.overlap(this.player, this.geoGroup, (_p, g) => {
+      (g as Geo).destroy();
+      geoState.collect(1);
+      this.game.events.emit(EVT.GEO, geoState.carried);
+    });
+    this.game.events.emit(EVT.GEO, geoState.carried);
   }
 
   private spikesUnderNail(): boolean {
