@@ -24,7 +24,7 @@ carve(4, 22, 104, 30)    # long lower band
 carve(96, 6, 102, 30)    # well shaft up (to Dirtmouth)
 carve(96, 4, 117, 7)     # top exit corridor
 
-fill(2, 4, 5, 4)         # start ledge
+fill(2, 7, 5, 7)         # start ledge (5 tiles of headroom for a full jump)
 fill(6, 6, 8, 6)         # shaft platform 1
 fill(3, 10, 5, 10)       # shaft platform 2
 fill(7, 14, 9, 14)       # shaft platform 3
@@ -48,7 +48,7 @@ for x in range(44, 53): put("^", x, 30)   # main pogo section (too wide to jump)
 for x in range(8, 17):  put("^", x, 30)   # secret room spikes (pogo to charm)
 
 # --- objects ---
-put("P", 4, 3)
+put("P", 4, 6)
 for x, y in [(20, 18), (35, 18), (50, 18), (28, 30), (38, 30), (58, 30)]:
     put("C", x, y)
 for x, y in [(44, 16), (69, 24), (84, 23), (99, 16)]:

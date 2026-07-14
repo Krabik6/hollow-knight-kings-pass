@@ -21,9 +21,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   keys!: {
     left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key;
     up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key;
-    a: Phaser.Input.Keyboard.Key; d: Phaser.Input.Keyboard.Key;
-    w: Phaser.Input.Keyboard.Key; s: Phaser.Input.Keyboard.Key;
-    jump: Phaser.Input.Keyboard.Key; jump2: Phaser.Input.Keyboard.Key;
+    jump: Phaser.Input.Keyboard.Key;
     attack: Phaser.Input.Keyboard.Key;
   };
 
@@ -39,8 +37,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.keys = {
       left: kb.addKey(K.LEFT), right: kb.addKey(K.RIGHT),
       up: kb.addKey(K.UP), down: kb.addKey(K.DOWN),
-      a: kb.addKey(K.A), d: kb.addKey(K.D), w: kb.addKey(K.W), s: kb.addKey(K.S),
-      jump: kb.addKey(K.Z), jump2: kb.addKey(K.SPACE), attack: kb.addKey(K.X),
+      jump: kb.addKey(K.Z), attack: kb.addKey(K.X),
     };
     this.createAnims();
     this.play('knight-idle');
@@ -91,13 +88,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   protected readInput() {
     return {
-      left: this.keys.left.isDown || this.keys.a.isDown,
-      right: this.keys.right.isDown || this.keys.d.isDown,
-      up: this.keys.up.isDown || this.keys.w.isDown,
-      downDir: this.keys.down.isDown || this.keys.s.isDown,
-      jumpDown: this.keys.jump.isDown || this.keys.jump2.isDown,
-      jumpPressed: Phaser.Input.Keyboard.JustDown(this.keys.jump) ||
-                   Phaser.Input.Keyboard.JustDown(this.keys.jump2),
+      left: this.keys.left.isDown,
+      right: this.keys.right.isDown,
+      up: this.keys.up.isDown,
+      downDir: this.keys.down.isDown,
+      jumpDown: this.keys.jump.isDown,
+      jumpPressed: Phaser.Input.Keyboard.JustDown(this.keys.jump),
     };
   }
 
@@ -106,8 +102,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (!Phaser.Input.Keyboard.JustDown(this.keys.attack)) return;
     this.lastAttackAt = time;
     const onGround = (this.body as Phaser.Physics.Arcade.Body).blocked.down;
-    const dir = inp.up ? 'up'
-      : inp.downDir && !onGround ? 'down'
+    // in the air Down wins over Up: pogo must not be stolen by a stray Up press
+    const dir = inp.downDir && !onGround ? 'down'
+      : inp.up ? 'up'
       : this.facing === 1 ? 'right' : 'left';
     this.nail.activate(dir);
   }
