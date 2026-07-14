@@ -1,0 +1,167 @@
+"""Deterministic pixel-art spritesheet generator. Output: ../assets/sprites/*.png"""
+import os
+from PIL import Image, ImageDraw
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "assets", "sprites")
+PAL = {
+    "mask": (232, 238, 242, 255), "mask_shade": (196, 207, 216, 255),
+    "cloak": (28, 36, 49, 255), "cloak_dark": (20, 26, 36, 255),
+    "eye": (10, 15, 24, 255), "orange": (232, 133, 58, 255),
+    "rock": (26, 38, 56, 255), "rock_hi": (42, 53, 71, 255), "rock_lo": (13, 20, 32, 255),
+    "spike": (143, 168, 191, 255), "geo": (227, 196, 88, 255),
+    "shade": (16, 20, 30, 255), "shade_eye": (120, 160, 200, 255),
+    "white": (242, 246, 248, 255),
+}
+
+def sheet(frames):
+    w, h = frames[0].size
+    s = Image.new("RGBA", (w * len(frames), h), (0, 0, 0, 0))
+    for i, f in enumerate(frames):
+        s.paste(f, (i * w, 0))
+    return s
+
+def frame(w, h):
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    return img, ImageDraw.Draw(img)
+
+def knight_frame(pose, t):
+    """pose: idle|run|jump|fall|hurt|death, t: 0..1 phase"""
+    img, d = frame(24, 32)
+    bob = round(t * 2) % 2 if pose in ("idle", "run") else 0
+    y0 = 6 + bob
+    if pose == "death":
+        y0 = 6 + int(t * 10)  # sink down
+    d.polygon([(12, y0 + 8), (5, 30), (19, 30)], fill=PAL["cloak"])
+    d.polygon([(12, y0 + 8), (5, 30), (10, 30)], fill=PAL["cloak_dark"])
+    if pose == "run":
+        spread = 2 + round(t * 2) % 3
+        d.polygon([(12, y0 + 10), (5 - spread, 30), (12, 30)], fill=PAL["cloak_dark"])
+    head_c = PAL["mask_shade"] if pose == "hurt" else PAL["mask"]
+    d.ellipse([4, y0, 20, y0 + 13], fill=head_c)
+    d.polygon([(6, y0 + 3), (2, y0 - 5), (8, y0 + 1)], fill=head_c)
+    d.polygon([(18, y0 + 3), (22, y0 - 5), (16, y0 + 1)], fill=head_c)
+    if pose == "death":
+        d.line([7, y0 + 7, 10, y0 + 7], fill=PAL["eye"])
+        d.line([14, y0 + 7, 17, y0 + 7], fill=PAL["eye"])
+    else:
+        d.ellipse([7, y0 + 5, 10, y0 + 10], fill=PAL["eye"])
+        d.ellipse([14, y0 + 5, 17, y0 + 10], fill=PAL["eye"])
+    return img
+
+def slash_frame(direction, t):
+    img, d = frame(32, 32)
+    wd = 3 if t == 0 else 2
+    if direction == "side":
+        d.arc([2, 2, 30, 30], -70, 70, fill=PAL["white"], width=wd)
+    elif direction == "up":
+        d.arc([2, 2, 30, 30], 160, 20, fill=PAL["white"], width=wd)
+    else:
+        d.arc([2, 2, 30, 30], -20, 200, fill=PAL["white"], width=wd)
+    return img
+
+def crawlid_frame(t):
+    img, d = frame(24, 16)
+    step = round(t * 2) % 2
+    d.ellipse([2, 3, 22, 13], fill=PAL["cloak"])
+    d.ellipse([14, 2, 23, 11], fill=PAL["mask_shade"])
+    d.ellipse([17, 4, 20, 8], fill=PAL["orange"])
+    for i in range(3):
+        x = 4 + i * 5 + step
+        d.line([x, 12, x - 1, 15], fill=PAL["cloak_dark"], width=1)
+    return img
+
+def vengefly_frame(t):
+    img, d = frame(24, 24)
+    flap = round(t * 2) % 2
+    wy = 2 if flap else 6
+    d.polygon([(6, 10), (1, wy), (10, 8)], fill=PAL["mask_shade"])
+    d.polygon([(18, 10), (23, wy), (14, 8)], fill=PAL["mask_shade"])
+    d.ellipse([6, 7, 18, 19], fill=PAL["cloak"])
+    d.ellipse([9, 10, 15, 16], fill=PAL["orange"])
+    d.ellipse([11, 12, 13, 14], fill=PAL["eye"])
+    return img
+
+def shade_frame(t):
+    img, d = frame(24, 32)
+    bob = round(t * 2) % 2
+    y0 = 4 + bob
+    d.polygon([(12, y0 + 6), (4, 30), (8, 26), (12, 31), (16, 26), (20, 30)],
+              fill=PAL["shade"])
+    d.ellipse([5, y0, 19, y0 + 12], fill=PAL["shade"])
+    d.ellipse([8, y0 + 4, 11, y0 + 9], fill=PAL["shade_eye"])
+    d.ellipse([13, y0 + 4, 16, y0 + 9], fill=PAL["shade_eye"])
+    return img
+
+def geo_frame(t):
+    img, d = frame(8, 8)
+    spin = round(t * 3) % 4
+    w = [6, 4, 2, 4][spin]
+    x0 = (8 - w) // 2
+    d.polygon([(4, 0), (x0 + w, 4), (4, 7), (x0, 4)], fill=PAL["geo"])
+    return img
+
+def charm_frame():
+    img, d = frame(16, 16)
+    d.ellipse([2, 2, 14, 14], fill=PAL["orange"])
+    d.ellipse([5, 5, 11, 11], fill=PAL["white"])
+    d.ellipse([7, 7, 9, 9], fill=PAL["eye"])
+    return img
+
+def breakable_frame(cracked):
+    img, d = frame(32, 48)
+    d.rectangle([2, 0, 30, 47], fill=PAL["rock_hi"])
+    d.rectangle([4, 2, 28, 45], fill=PAL["rock"])
+    if cracked:
+        d.line([16, 4, 10, 20], fill=PAL["rock_lo"], width=2)
+        d.line([10, 20, 20, 30], fill=PAL["rock_lo"], width=2)
+        d.line([20, 30, 12, 44], fill=PAL["rock_lo"], width=2)
+        d.line([8, 10, 16, 24], fill=PAL["rock_lo"], width=1)
+    return img
+
+def tile(mask=None, kind="terrain"):
+    img, d = frame(16, 16)
+    if kind == "terrain":
+        d.rectangle([0, 0, 15, 15], fill=PAL["rock"])
+        if not mask & 1: d.rectangle([0, 0, 15, 1], fill=PAL["rock_hi"])
+        if not mask & 2: d.rectangle([14, 0, 15, 15], fill=PAL["rock_lo"])
+        if not mask & 4: d.rectangle([0, 14, 15, 15], fill=PAL["rock_lo"])
+        if not mask & 8: d.rectangle([0, 0, 1, 15], fill=PAL["rock_hi"])
+        d.point([(3, 5), (9, 11), (12, 3)], fill=PAL["rock_hi"])
+    elif kind == "spike":
+        for i in range(4):
+            d.polygon([(i * 4, 15), (i * 4 + 2, 6), (i * 4 + 4, 15)], fill=PAL["spike"])
+    elif kind == "deco":
+        d.point([(4, 4), (10, 9), (13, 2), (2, 12)], fill=PAL["rock_hi"])
+    return img
+
+def mask_frame(full):
+    img, d = frame(12, 12)
+    c = PAL["mask"] if full else PAL["rock_lo"]
+    d.ellipse([1, 2, 11, 11], fill=c)
+    d.polygon([(3, 3), (1, 0), (5, 2)], fill=c)
+    d.polygon([(9, 3), (11, 0), (7, 2)], fill=c)
+    return img
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    knight = ([knight_frame("idle", i / 4) for i in range(4)] +
+              [knight_frame("run", i / 6) for i in range(6)] +
+              [knight_frame("jump", 0), knight_frame("fall", 0)] +
+              [knight_frame("hurt", i / 2) for i in range(2)] +
+              [knight_frame("death", i / 4) for i in range(4)])
+    sheet(knight).save(f"{OUT}/knight.png")
+    sheet([slash_frame(d, t) for d in ("side", "up", "down") for t in (0, 1)]).save(f"{OUT}/slash.png")
+    sheet([crawlid_frame(i / 4) for i in range(4)]).save(f"{OUT}/crawlid.png")
+    sheet([vengefly_frame(i / 4) for i in range(4)]).save(f"{OUT}/vengefly.png")
+    sheet([shade_frame(i / 4) for i in range(4)]).save(f"{OUT}/shade.png")
+    sheet([geo_frame(i / 4) for i in range(4)]).save(f"{OUT}/geo.png")
+    charm_frame().save(f"{OUT}/charm.png")
+    sheet([breakable_frame(False), breakable_frame(True)]).save(f"{OUT}/breakable.png")
+    tiles = [tile(m, "terrain") for m in range(16)] + [tile(kind="spike")] + \
+            [tile(kind="deco") for _ in range(3)]
+    sheet(tiles).save(f"{OUT}/cave-tiles.png")
+    sheet([mask_frame(True), mask_frame(False)]).save(f"{OUT}/masks.png")
+    print("sprites written to", OUT)
+
+if __name__ == "__main__":
+    main()
