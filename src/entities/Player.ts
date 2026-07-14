@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
 import { nextState, type PlayerState } from '../logic/playerFsm';
+import { audio } from '../audio/AudioEngine';
 import type { NailHitbox } from './NailHitbox';
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
@@ -51,6 +52,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   takeDamage(fromX: number): boolean {
     if (this.invulnerable || this.deadFlag) return false;
     this.hp--;
+    audio.hurt();
     this.invulnUntil = this.scene.time.now + CONFIG.IFRAMES_MS;
     this.hurtFlag = true;
     this.setVelocity(Math.sign(this.x - fromX) * CONFIG.KNOCKBACK_X, CONFIG.KNOCKBACK_Y);
@@ -145,6 +147,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       const buffered = time - this.jumpBufferedAt <= CONFIG.JUMP_BUFFER_MS;
       if (buffered && canCoyote && body.velocity.y >= 0) {
         this.setVelocityY(CONFIG.JUMP_VELOCITY);
+        audio.jump();
         this.jumpBufferedAt = -Infinity;
         this.lastGroundedAt = -Infinity;
       }

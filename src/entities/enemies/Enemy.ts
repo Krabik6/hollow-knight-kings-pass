@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../../config';
+import { audio } from '../../audio/AudioEngine';
 
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   hp = 1;
@@ -18,6 +19,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     if (now - this.lastHitAt < CONFIG.NAIL_ACTIVE_MS + 50) return false; // one hit per swing
     this.lastHitAt = now;
     this.hp -= dmg;
+    audio.hitEnemy();
     this.setTintFill(0xffffff);
     this.scene.time.delayedCall(80, () => this.active && this.clearTint());
     const kb = Math.sign(this.x - fromX) * CONFIG.ENEMY_KNOCKBACK;
@@ -27,6 +29,7 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   }
 
   die() {
+    audio.enemyDie();
     this.scene.events.emit('enemy-died', { x: this.x, y: this.y, geo: this.geoValue });
     const p = this.scene.add.particles(this.x, this.y, 'geo', {
       speed: { min: 40, max: 90 }, lifespan: 350, quantity: 8,

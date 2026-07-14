@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
+import { audio } from '../audio/AudioEngine';
 
 export class Shade extends Phaser.Physics.Arcade.Sprite {
   hp = CONFIG.SHADE_HP;
@@ -26,7 +27,9 @@ export class Shade extends Phaser.Physics.Arcade.Sprite {
     this.hp -= dmg;
     this.setTintFill(0xffffff);
     this.scene.time.delayedCall(80, () => this.active && this.clearTint());
+    audio.hitEnemy();
     if (this.hp <= 0) {
+      audio.shadeBurst();
       this.scene.events.emit('shade-killed', { x: this.x, y: this.y });
       this.destroy();
     }

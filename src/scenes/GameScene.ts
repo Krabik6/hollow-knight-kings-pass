@@ -12,6 +12,7 @@ import { Shade } from '../entities/Shade';
 import { Breakable } from '../entities/Breakable';
 import { Charm } from '../entities/Charm';
 import { EVT } from '../config';
+import { audio } from '../audio/AudioEngine';
 
 export class GameScene extends Phaser.Scene {
   level!: LevelData;
@@ -76,6 +77,7 @@ export class GameScene extends Phaser.Scene {
       Geo.burst(this, x, y, geo, this.geoGroup));
     this.physics.add.overlap(this.player, this.geoGroup, (_p, g) => {
       (g as Geo).destroy();
+      audio.geoPickup();
       geoState.collect(1);
       this.game.events.emit(EVT.GEO, geoState.carried);
     });
@@ -88,6 +90,7 @@ export class GameScene extends Phaser.Scene {
       if (this.player.takeDamage((e as Enemy).x)) this.emitHp();
     });
 
+    this.input.keyboard!.once('keydown', () => audio.init());
     this.dying = false;
     this.levelEnded = false;
     this.startedAt = this.time.now;
@@ -97,6 +100,7 @@ export class GameScene extends Phaser.Scene {
       const paused = !this.physics.world.isPaused;
       if (paused) { this.physics.pause(); this.anims.pauseAll(); this.time.paused = true; }
       else { this.physics.resume(); this.anims.resumeAll(); this.time.paused = false; }
+      audio.setPaused(paused);
       this.game.events.emit(EVT.PAUSE, paused);
     });
     const shadePos = this.registry.get('shadePos') as { x: number; y: number } | null;
@@ -176,6 +180,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.player.deadFlag && !this.dying) {
       this.dying = true;
+      audio.playerDie();
       this.player.play('knight-death');
       this.player.setVelocity(0, 0);
       (this.player.body as Phaser.Physics.Arcade.Body).setEnable(false);

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
+import { audio } from '../audio/AudioEngine';
 
 export type NailDir = 'left' | 'right' | 'up' | 'down';
 
@@ -24,6 +25,7 @@ export class NailHitbox extends Phaser.GameObjects.Zone {
   activate(dir: NailDir) {
     this.dir = dir;
     this.active = true;
+    audio.swing();
     const [, , w, h] = OFFSETS[dir];
     (this.body as Phaser.Physics.Arcade.Body).setSize(w, h);
     const frame = dir === 'up' ? 2 : dir === 'down' ? 4 : 0;

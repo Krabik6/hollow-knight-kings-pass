@@ -15,5 +15,9 @@ const game = new Phaser.Game({
   scene: [BootScene, GameScene, UIScene],
 });
 
-// debug handle for automated playtesting
+// debug handles for automated playtesting
 (window as unknown as { __game: Phaser.Game }).__game = game;
+import('./audio/AudioEngine').then(m =>
+  (window as unknown as { __audio: unknown }).__audio = m.audio);
+import('tone').then(m =>
+  (window as unknown as { __tone: unknown }).__tone = m);

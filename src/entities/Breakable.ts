@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
+import { audio } from '../audio/AudioEngine';
 
 export class Breakable extends Phaser.Physics.Arcade.Image {
   hp = CONFIG.BREAKABLE_HP;
@@ -21,6 +22,7 @@ export class Breakable extends Phaser.Physics.Arcade.Image {
     this.scene.cameras.main.shake(60, 0.002);
     if (this.hp === 1) this.setFrame(1); // cracked
     if (this.hp <= 0) {
+      audio.wallBreak();
       const broken: string[] = this.scene.registry.get('brokenWalls') ?? [];
       this.scene.registry.set('brokenWalls', [...broken, this.id]);
       const p = this.scene.add.particles(this.x, this.y, 'geo', {

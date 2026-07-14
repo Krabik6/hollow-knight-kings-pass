@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { EVT } from '../config';
+import { audio } from '../audio/AudioEngine';
 
 export class Charm extends Phaser.Physics.Arcade.Image {
   constructor(scene: Phaser.Scene, x: number, y: number) {
@@ -11,6 +12,7 @@ export class Charm extends Phaser.Physics.Arcade.Image {
 
   pickup() {
     if (!this.active) return;
+    audio.charmPickup();
     this.scene.registry.set('hasFury', true);
     this.scene.registry.set('charmTaken', true);
     const flash = this.scene.add.circle(this.x, this.y, 4, 0xffffff).setDepth(10);

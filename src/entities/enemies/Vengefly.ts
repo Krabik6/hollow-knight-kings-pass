@@ -3,7 +3,6 @@ import { CONFIG } from '../../config';
 import { Enemy } from './Enemy';
 
 export class Vengefly extends Enemy {
-  private home: Phaser.Math.Vector2;
   private aggro = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number,
@@ -13,7 +12,6 @@ export class Vengefly extends Enemy {
     this.geoValue = CONFIG.VENGEFLY_GEO;
     (this.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
     this.setBodySize(18, 16).setOffset(3, 4);
-    this.home = new Phaser.Math.Vector2(x, y);
     if (!scene.anims.exists('vengefly-fly'))
       scene.anims.create({ key: 'vengefly-fly',
         frames: scene.anims.generateFrameNumbers('vengefly', { start: 0, end: 3 }),
