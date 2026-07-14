@@ -12,6 +12,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   protected lastGroundedAt = 0;
   private jumpBufferedAt = -Infinity;
   private lastAttackAt = -Infinity;
+  private recoilUntil = -Infinity;
   keys!: {
     left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key;
     up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key;
@@ -80,8 +81,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   recoil() {
-    if (this.nail.dir === 'left') this.setVelocityX(CONFIG.NAIL_RECOIL);
-    else if (this.nail.dir === 'right') this.setVelocityX(-CONFIG.NAIL_RECOIL);
+    if (this.nail.dir === 'up') return;
+    const dir = this.nail.dir === 'left' ? 1 : -1;
+    this.setVelocityX(dir * CONFIG.NAIL_RECOIL);
+    this.recoilUntil = this.scene.time.now + 100;
   }
 
   update(time: number) {
@@ -94,10 +97,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (inp.jumpPressed) this.jumpBufferedAt = time;
     if (this.nail) this.tryAttack(time, inp);
 
+    const inRecoil = time < this.recoilUntil;
     if (this.state !== 'hurt') {
-      // horizontal: instant accel/stop, HK-style
+      // horizontal: instant accel/stop, HK-style (suspended during nail recoil)
       const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-      this.setVelocityX(dir * CONFIG.RUN_SPEED);
+      if (!inRecoil) this.setVelocityX(dir * CONFIG.RUN_SPEED);
       if (dir !== 0) { this.facing = dir as 1 | -1; this.setFlipX(dir < 0); }
 
       // jump: coyote + buffer
