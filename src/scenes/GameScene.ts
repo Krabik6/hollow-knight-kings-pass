@@ -1,8 +1,14 @@
 import Phaser from 'phaser';
+import { buildLevel, type LevelData } from '../level/LevelLoader';
 
 export class GameScene extends Phaser.Scene {
+  level!: LevelData;
+
   constructor() { super('game'); }
+
   create() {
-    this.add.text(320, 180, "King's Pass", { fontSize: '16px', color: '#e8eef2' }).setOrigin(0.5);
+    this.level = buildLevel(this);
+    this.physics.world.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
+    this.cameras.main.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
   }
 }

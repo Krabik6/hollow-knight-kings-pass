@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CONFIG } from './config';
+import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
 
 new Phaser.Game({
@@ -10,5 +11,5 @@ new Phaser.Game({
   pixelArt: true,
   backgroundColor: '#0d1420',
   physics: { default: 'arcade', arcade: { gravity: { x: 0, y: CONFIG.GRAVITY } } },
-  scene: [GameScene],
+  scene: [BootScene, GameScene],
 });
