@@ -17,11 +17,47 @@ export class UIScene extends Phaser.Scene {
     this.game.events.on(EVT.HP, this.onHp, this);
     this.game.events.on(EVT.PLAYER_DIED, this.onDeath, this);
     this.game.events.on(EVT.NOTIFY, this.onNotify, this);
+    this.game.events.on(EVT.PAUSE, this.onPause, this);
+    this.game.events.on(EVT.LEVEL_END, this.onEnd, this);
     this.events.once('shutdown', () => {
       this.game.events.off(EVT.GEO, this.onGeo, this);
       this.game.events.off(EVT.HP, this.onHp, this);
       this.game.events.off(EVT.PLAYER_DIED, this.onDeath, this);
       this.game.events.off(EVT.NOTIFY, this.onNotify, this);
+      this.game.events.off(EVT.PAUSE, this.onPause, this);
+      this.game.events.off(EVT.LEVEL_END, this.onEnd, this);
+    });
+  }
+
+  private pauseOverlay?: Phaser.GameObjects.Container;
+
+  private onPause(paused: boolean) {
+    if (!paused) { this.pauseOverlay?.destroy(); this.pauseOverlay = undefined; return; }
+    this.pauseOverlay = this.add.container(0, 0, [
+      this.add.rectangle(320, 180, 640, 360, 0x000000, 0.6),
+      this.add.text(320, 170, 'PAUSED', { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
+      this.add.text(320, 200, 'Esc to resume', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
+    ]);
+  }
+
+  private onEnd({ geo, timeMs }: { geo: number; timeMs: number }) {
+    const secs = Math.round(timeMs / 1000);
+    this.add.container(0, 0, [
+      this.add.rectangle(320, 180, 640, 360, 0x000000, 0.85),
+      this.add.text(320, 140, "King's Pass complete", { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
+      this.add.text(320, 180, `Geo collected: ${geo}\nTime: ${secs}s`,
+        { fontSize: '12px', color: '#8fa8bf', align: 'center' }).setOrigin(0.5),
+      this.add.text(320, 230, 'Press R to restart', { fontSize: '11px', color: '#e8eef2' }).setOrigin(0.5),
+    ]);
+    this.input.keyboard!.once('keydown-R', () => {
+      this.registry.set('geoState', undefined);
+      this.registry.set('shadePos', null);
+      this.registry.set('hasFury', false);
+      this.registry.set('charmTaken', false);
+      this.registry.set('brokenWalls', []);
+      this.scene.stop('game');
+      this.scene.start('game');
+      this.scene.restart();
     });
   }
 

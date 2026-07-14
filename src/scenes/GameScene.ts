@@ -21,6 +21,8 @@ export class GameScene extends Phaser.Scene {
   geoGroup!: Phaser.GameObjects.Group;
   shade?: Shade;
   private dying = false;
+  private startedAt = 0;
+  private levelEnded = false;
 
   constructor() { super('game'); }
 
@@ -48,6 +50,11 @@ export class GameScene extends Phaser.Scene {
       if (o.type === 'charm' && !this.registry.get('charmTaken')) {
         const charm = new Charm(this, o.x! + 8, o.y! + 8);
         this.physics.add.overlap(this.player, charm, () => charm.pickup());
+      }
+      if (o.type === 'exit') {
+        const zone = this.add.zone(o.x! + 8, o.y! + 8, 16, 32);
+        this.physics.add.existing(zone, true);
+        this.physics.add.overlap(this.player, zone, () => this.finishLevel());
       }
     }
     this.physics.add.collider(this.enemies, this.level.terrain);
@@ -82,7 +89,16 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.dying = false;
+    this.levelEnded = false;
+    this.startedAt = this.time.now;
     this.shade = undefined;
+    this.input.keyboard!.on('keydown-ESC', () => {
+      if (this.levelEnded || this.dying) return;
+      const paused = !this.physics.world.isPaused;
+      if (paused) { this.physics.pause(); this.anims.pauseAll(); this.time.paused = true; }
+      else { this.physics.resume(); this.anims.resumeAll(); this.time.paused = false; }
+      this.game.events.emit(EVT.PAUSE, paused);
+    });
     const shadePos = this.registry.get('shadePos') as { x: number; y: number } | null;
     if (shadePos && geoState.shadeAlive) {
       this.shade = new Shade(this, shadePos.x, shadePos.y, this.player);
@@ -108,6 +124,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private emitHp() { this.game.events.emit(EVT.HP, this.player.hp); }
+
+  private finishLevel() {
+    if (this.levelEnded) return;
+    this.levelEnded = true;
+    const geoState = this.registry.get('geoState') as GeoState;
+    this.cameras.main.fadeOut(800, 0, 0, 0);
+    this.game.events.emit(EVT.LEVEL_END,
+      { geo: geoState.carried, timeMs: this.time.now - this.startedAt });
+  }
 
   private spawnBreakable(cx: number, cy: number) {
     // anchor wall bottom to the tile's bottom edge (48px tall image on a 16px tile)
@@ -137,6 +162,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number) {
+    if (this.physics.world.isPaused || this.levelEnded) return;
     this.player.update(time);
     this.nail.follow();
     if (this.nail.active && this.nail.dir === 'down' && this.spikesUnderNail())
