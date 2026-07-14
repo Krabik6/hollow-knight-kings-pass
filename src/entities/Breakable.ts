@@ -1,0 +1,34 @@
+import Phaser from 'phaser';
+import { CONFIG } from '../config';
+
+export class Breakable extends Phaser.Physics.Arcade.Image {
+  hp = CONFIG.BREAKABLE_HP;
+  id: string;
+  private lastHitAt = -Infinity;
+
+  constructor(scene: Phaser.Scene, x: number, y: number) {
+    super(scene, x, y, 'breakable', 0);
+    this.id = `wall-${Math.round(x)}-${Math.round(y)}`;
+    scene.add.existing(this);
+    scene.physics.add.existing(this, true); // static
+  }
+
+  hit() {
+    const now = this.scene.time.now;
+    if (now - this.lastHitAt < CONFIG.NAIL_ACTIVE_MS + 50) return;
+    this.lastHitAt = now;
+    this.hp--;
+    this.scene.cameras.main.shake(60, 0.002);
+    if (this.hp === 1) this.setFrame(1); // cracked
+    if (this.hp <= 0) {
+      const broken: string[] = this.scene.registry.get('brokenWalls') ?? [];
+      this.scene.registry.set('brokenWalls', [...broken, this.id]);
+      const p = this.scene.add.particles(this.x, this.y, 'geo', {
+        speed: { min: 30, max: 100 }, lifespan: 500, quantity: 12,
+        scale: { start: 0.7, end: 0 }, tint: 0x2a3547, gravityY: 300,
+      });
+      this.scene.time.delayedCall(600, () => p.destroy());
+      this.destroy();
+    }
+  }
+}

@@ -9,6 +9,8 @@ import { nailDamage } from '../logic/damage';
 import { GeoState } from '../logic/geo';
 import { Geo } from '../entities/Geo';
 import { Shade } from '../entities/Shade';
+import { Breakable } from '../entities/Breakable';
+import { Charm } from '../entities/Charm';
 import { EVT } from '../config';
 
 export class GameScene extends Phaser.Scene {
@@ -42,6 +44,11 @@ export class GameScene extends Phaser.Scene {
         this.enemies.add(new Crawlid(this, o.x! + 12, o.y! + 8, this.level.terrain));
       if (o.type === 'vengefly')
         this.enemies.add(new Vengefly(this, o.x! + 12, o.y! + 12, this.player));
+      if (o.type === 'breakable') this.spawnBreakable(o.x! + 8, o.y! + 8);
+      if (o.type === 'charm' && !this.registry.get('charmTaken')) {
+        const charm = new Charm(this, o.x! + 8, o.y! + 8);
+        this.physics.add.overlap(this.player, charm, () => charm.pickup());
+      }
     }
     this.physics.add.collider(this.enemies, this.level.terrain);
     this.physics.add.overlap(this.nail, this.enemies, (_n, e) => {
@@ -101,6 +108,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private emitHp() { this.game.events.emit(EVT.HP, this.player.hp); }
+
+  private spawnBreakable(cx: number, cy: number) {
+    // anchor wall bottom to the tile's bottom edge (48px tall image on a 16px tile)
+    const wall = new Breakable(this, cx, cy + 8 - 24);
+    const broken: string[] = this.registry.get('brokenWalls') ?? [];
+    if (broken.includes(wall.id)) { wall.destroy(); return; }
+    this.physics.add.collider(this.player, wall);
+    this.physics.add.overlap(this.nail, wall, () => {
+      if (!this.nail.active || !wall.active) return;
+      wall.hit();
+      this.player.recoil();
+    });
+  }
 
   private playerTouchingSpikes(): boolean {
     const b = this.player.body as Phaser.Physics.Arcade.Body;
