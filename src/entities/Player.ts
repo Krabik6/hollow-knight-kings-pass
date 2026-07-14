@@ -1,14 +1,17 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
 import { nextState, type PlayerState } from '../logic/playerFsm';
+import type { NailHitbox } from './NailHitbox';
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
   state: PlayerState = 'idle';
   facing: 1 | -1 = 1;
   hurtFlag = false;
   deadFlag = false;
+  nail!: NailHitbox; // assigned by GameScene
   protected lastGroundedAt = 0;
   private jumpBufferedAt = -Infinity;
+  private lastAttackAt = -Infinity;
   keys!: {
     left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key;
     up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key;
@@ -60,6 +63,27 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     };
   }
 
+  tryAttack(time: number, inp: { up: boolean; downDir: boolean }) {
+    if (time - this.lastAttackAt < CONFIG.NAIL_COOLDOWN_MS) return;
+    if (!Phaser.Input.Keyboard.JustDown(this.keys.attack)) return;
+    this.lastAttackAt = time;
+    const onGround = (this.body as Phaser.Physics.Arcade.Body).blocked.down;
+    const dir = inp.up ? 'up'
+      : inp.downDir && !onGround ? 'down'
+      : this.facing === 1 ? 'right' : 'left';
+    this.nail.activate(dir);
+  }
+
+  pogo() {
+    this.setVelocityY(CONFIG.POGO_VELOCITY);
+    this.lastGroundedAt = -Infinity; // no coyote jump after pogo
+  }
+
+  recoil() {
+    if (this.nail.dir === 'left') this.setVelocityX(CONFIG.NAIL_RECOIL);
+    else if (this.nail.dir === 'right') this.setVelocityX(-CONFIG.NAIL_RECOIL);
+  }
+
   update(time: number) {
     if (this.deadFlag) return;
     const body = this.body as Phaser.Physics.Arcade.Body;
@@ -68,6 +92,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     if (onGround) this.lastGroundedAt = time;
     if (inp.jumpPressed) this.jumpBufferedAt = time;
+    if (this.nail) this.tryAttack(time, inp);
 
     if (this.state !== 'hurt') {
       // horizontal: instant accel/stop, HK-style
