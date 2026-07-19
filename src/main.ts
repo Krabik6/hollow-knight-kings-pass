@@ -11,7 +11,15 @@ const game = new Phaser.Game({
   pixelArt: true,
   backgroundColor: '#0d1420',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-  physics: { default: 'arcade', arcade: { gravity: { x: 0, y: CONFIG.GRAVITY } } },
+  physics: {
+    default: 'arcade',
+    arcade: {
+      gravity: { x: 0, y: CONFIG.GRAVITY },
+      // step physics every rendered frame (not a fixed 60Hz): on 120Hz
+      // displays a fixed step updates sprites every other frame = judder
+      fixedStep: false,
+    },
+  },
   scene: [BootScene, GameScene, UIScene],
 });
 

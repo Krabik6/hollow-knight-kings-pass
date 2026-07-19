@@ -57,8 +57,19 @@ export class GameScene extends Phaser.Scene {
     const spawn = this.level.objects.find(o => o.type === 'player')!;
     this.player = new Player(this, spawn.x! + 8, spawn.y! + 8);
     this.physics.add.collider(this.player, this.level.terrain);
-    this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
-    this.cameras.main.setDeadzone(60, 40);
+    // slightly tighter vertical follow: falls are fast, a lazy camera makes
+    // the player oscillate against the deadzone edge
+    this.cameras.main.startFollow(this.player, true, 0.1, 0.18);
+    // horizontal deadzone only: the vertical edge snaps against fast falls,
+    // continuous lerp tracking is smoother there
+    this.cameras.main.setDeadzone(60, 0);
+    // pin the tile grid to whole pixels — during fast falls fractional camera
+    // scroll rounds against the player's position and reads as micro-judder
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
+      const cam = this.cameras.main;
+      cam.scrollX = Math.round(cam.scrollX);
+      cam.scrollY = Math.round(cam.scrollY);
+    });
 
     this.nail = new NailHitbox(this, this.player);
     this.player.nail = this.nail;
