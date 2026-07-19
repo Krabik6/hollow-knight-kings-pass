@@ -4,18 +4,21 @@ import { audio } from '../audio/AudioEngine';
 
 export type NailDir = 'left' | 'right' | 'up' | 'down';
 
+// each swing reaches from the player's center out to the old max range:
+// same reach, but no dead zone right next to the body
 const OFFSETS: Record<NailDir, [number, number, number, number]> = {
-  right: [22, 0, 30, 24], left: [-22, 0, 30, 24],
-  up: [0, -24, 24, 30], down: [0, 24, 24, 30],
+  right: [18.5, 0, 37, 24], left: [-18.5, 0, 37, 24],
+  up: [0, -19.5, 24, 39], down: [0, 19.5, 24, 39],
 };
 
 export class NailHitbox extends Phaser.GameObjects.Zone {
   active = false;
   dir: NailDir = 'right';
+  swingId = 0; // unique per swing — lets targets count "one hit per swing" exactly
   private slash: Phaser.GameObjects.Sprite;
 
   constructor(scene: Phaser.Scene, private player: Phaser.GameObjects.Sprite) {
-    super(scene, 0, 0, 30, 24);
+    super(scene, 0, 0, 37, 24);
     scene.add.existing(this);
     scene.physics.add.existing(this);
     (this.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
@@ -25,6 +28,7 @@ export class NailHitbox extends Phaser.GameObjects.Zone {
   activate(dir: NailDir) {
     this.dir = dir;
     this.active = true;
+    this.swingId++;
     audio.swing();
     const [, , w, h] = OFFSETS[dir];
     (this.body as Phaser.Physics.Arcade.Body).setSize(w, h);

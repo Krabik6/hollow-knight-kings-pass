@@ -257,12 +257,57 @@ def plank_pieces():
     return frames
 
 def beam_sprite():
-    img, d = frame(16, 16)
+    """Wooden strut leaning from the wall's top-left corner down to the floor."""
+    img, d = frame(56, 64)
     wood = (122, 88, 52, 255)
     wood_hi = (156, 118, 74, 255)
-    d.line([1, 14, 14, 1], fill=wood, width=5)
-    d.line([2, 13, 13, 2], fill=wood_hi, width=1)
+    wood_lo = (84, 60, 36, 255)
+    d.line([4, 4, 51, 59], fill=wood, width=9)
+    d.line([1, 6, 48, 61], fill=wood_lo, width=2)   # shadowed under-edge
+    d.line([7, 2, 54, 57], fill=wood_hi, width=2)   # lit top edge
+    for t in (0.25, 0.5, 0.75):                     # wood grain across
+        gx, gy = 4 + t * 47, 4 + t * 55
+        d.line([gx - 3, gy + 3, gx + 3, gy - 3], fill=wood_lo, width=1)
+    d.rectangle([0, 0, 9, 9], fill=wood_lo)         # wall foot
+    d.rectangle([46, 54, 55, 63], fill=wood_lo)     # floor foot
     return img
+
+def wall_gate_tile():
+    """Tileable big-block masonry for the huge end gate (48px wide)."""
+    img, d = frame(48, 32)
+    d.rectangle([0, 0, 47, 31], fill=PAL["rock"])
+    # two courses of chunky blocks, running bond
+    for row, xs in ((0, (0, 24)), (1, (-12, 12, 36))):
+        y0 = row * 16
+        for x0 in xs:
+            d.rectangle([x0 + 1, y0 + 1, x0 + 22, y0 + 14], fill=PAL["rock_hi"])
+            d.rectangle([x0 + 3, y0 + 3, x0 + 20, y0 + 12], fill=PAL["rock"])
+    return img
+
+def gate_crack_frames():
+    """Four damage stages for the end gate: hairline -> web -> crumbling."""
+    frames = []
+    for stage in range(4):
+        img, d = frame(48, 112)
+        if stage >= 0:
+            d.line([24, 10, 20, 40], fill=PAL["rock_lo"], width=2)
+            d.line([20, 40, 26, 66], fill=PAL["rock_lo"], width=2)
+        if stage >= 1:
+            d.line([26, 66, 18, 100], fill=PAL["rock_lo"], width=2)
+            d.line([20, 40, 8, 52], fill=PAL["rock_lo"], width=2)
+            d.line([24, 22, 38, 34], fill=PAL["rock_lo"], width=2)
+        if stage >= 2:
+            d.line([8, 52, 6, 84], fill=PAL["rock_lo"], width=2)
+            d.line([38, 34, 42, 70], fill=PAL["rock_lo"], width=2)
+            d.line([42, 70, 34, 96], fill=PAL["rock_lo"], width=2)
+            d.line([24, 10, 14, 4], fill=PAL["rock_lo"], width=2)
+        if stage >= 3:
+            # chunks already falling out
+            d.polygon([(18, 44), (26, 40), (28, 52), (16, 56)], fill=(6, 10, 18, 255))
+            d.polygon([(30, 74), (40, 72), (38, 86), (28, 84)], fill=(6, 10, 18, 255))
+            d.polygon([(10, 90), (18, 88), (16, 102), (8, 100)], fill=(6, 10, 18, 255))
+        frames.append(img)
+    return frames
 
 def stalactite_sprite():
     img, d = frame(16, 24)
@@ -270,6 +315,68 @@ def stalactite_sprite():
               fill=PAL["rock_hi"])
     d.polygon([(4, 0), (8, 0), (8, 20), (6, 12), (4, 5)], fill=PAL["rock"])
     d.line([8, 14, 8, 22], fill=PAL["rock_lo"], width=1)
+    return img
+
+def geocache_bug():
+    """Big dead bug lying on its back — a geo cache the player cracks open."""
+    img, d = frame(32, 20)
+    # upturned shell
+    d.ellipse([3, 7, 29, 19], fill=PAL["cloak"])
+    d.ellipse([7, 11, 27, 19], fill=PAL["cloak_dark"])
+    # belly segment lines
+    for i, sx in enumerate((10, 15, 20, 25)):
+        d.line([sx, 9 + (i % 2), sx, 17], fill=PAL["rock_lo"], width=1)
+    # head flopped over on the left, dead eye
+    d.ellipse([0, 10, 8, 18], fill=PAL["mask_shade"])
+    d.line([3, 13, 5, 15], fill=PAL["eye"], width=1)
+    d.line([5, 13, 3, 15], fill=PAL["eye"], width=1)
+    # stiff legs poking up in the air
+    for i, lx in enumerate((12, 17, 22)):
+        top = 2 + (i % 2) * 2
+        d.line([lx, 8, lx - 1, top + 2], fill=PAL["cloak_dark"], width=1)
+        d.line([lx - 1, top + 2, lx - 4, top], fill=PAL["cloak_dark"], width=1)
+    # geo glint spilling out of a crack in the shell
+    d.line([24, 8, 26, 12], fill=PAL["rock_lo"], width=1)
+    d.point([(25, 11), (27, 13)], fill=PAL["geo"])
+    return img
+
+def bug_pieces():
+    """Three chunks of the shattered bug: shell, head, leg."""
+    frames = []
+    img, d = frame(16, 8)   # shell chunk
+    d.polygon([(1, 7), (3, 1), (9, 0), (14, 3), (13, 7)], fill=PAL["cloak"])
+    d.polygon([(4, 7), (6, 3), (11, 3), (12, 7)], fill=PAL["cloak_dark"])
+    frames.append(img)
+    img, d = frame(16, 8)   # head piece with the dead eye
+    d.ellipse([4, 1, 12, 7], fill=PAL["mask_shade"])
+    d.line([7, 3, 9, 5], fill=PAL["eye"], width=1)
+    d.line([9, 3, 7, 5], fill=PAL["eye"], width=1)
+    frames.append(img)
+    img, d = frame(16, 8)   # bent leg
+    d.line([2, 6, 8, 2], fill=PAL["cloak_dark"], width=1)
+    d.line([8, 2, 14, 5], fill=PAL["cloak_dark"], width=1)
+    frames.append(img)
+    return frames
+
+def exit_arch():
+    """Glowing carved doorway marking the end of the level."""
+    img, d = frame(40, 56)
+    glow_deep = (255, 236, 180, 255)
+    glow_mid = (255, 226, 150, 200)
+    glow_soft = (255, 214, 120, 120)
+    # warm light filling the doorway, brighter towards the middle
+    d.polygon([(8, 55), (8, 14), (20, 4), (32, 14), (32, 55)], fill=glow_soft)
+    d.polygon([(11, 55), (11, 16), (20, 8), (29, 16), (29, 55)], fill=glow_mid)
+    d.polygon([(15, 55), (15, 18), (20, 13), (25, 18), (25, 55)], fill=glow_deep)
+    # stone posts and arch ring
+    for x0 in (4, 32):
+        d.rectangle([x0, 12, x0 + 4, 55], fill=PAL["rock_hi"])
+        d.rectangle([x0 + 1, 14, x0 + 3, 55], fill=PAL["rock"])
+    d.arc([4, 2, 36, 26], 180, 360, fill=PAL["rock_hi"], width=5)
+    d.arc([6, 4, 34, 24], 180, 360, fill=PAL["rock"], width=2)
+    # keystone
+    d.rectangle([17, 0, 23, 6], fill=PAL["rock_hi"])
+    d.rectangle([18, 1, 22, 5], fill=PAL["rock"])
     return img
 
 def mask_frame(full):
@@ -309,6 +416,11 @@ def main():
     sheet(crack_frames()).save(f"{OUT}/cracks.png")
     sheet(wall_pieces()).save(f"{OUT}/wall-pieces.png")
     sheet(plank_pieces()).save(f"{OUT}/plank-pieces.png")
+    geocache_bug().save(f"{OUT}/geocache-bug.png")
+    sheet(bug_pieces()).save(f"{OUT}/bug-pieces.png")
+    wall_gate_tile().save(f"{OUT}/wall-gate.png")
+    sheet(gate_crack_frames()).save(f"{OUT}/gate-cracks.png")
+    exit_arch().save(f"{OUT}/exit-arch.png")
     print("sprites written to", OUT)
 
 if __name__ == "__main__":

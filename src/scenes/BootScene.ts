@@ -10,6 +10,8 @@ const SHEETS: [string, string, number, number][] = [
   ['cracks', 'cracks.png', 32, 32],
   ['wall-pieces', 'wall-pieces.png', 16, 8],
   ['plank-pieces', 'plank-pieces.png', 16, 8],
+  ['bug-pieces', 'bug-pieces.png', 16, 8],
+  ['gate-cracks', 'gate-cracks.png', 48, 112],
 ];
 
 export class BootScene extends Phaser.Scene {
@@ -28,6 +30,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('beam', 'beam.png');
     this.load.image('wall-stone', 'wall-stone.png');
     this.load.image('wall-plank', 'wall-plank.png');
+    this.load.image('geocache-bug', 'geocache-bug.png');
+    this.load.image('wall-gate', 'wall-gate.png');
+    this.load.image('exit-arch', 'exit-arch.png');
     this.load.setPath('');
     this.load.tilemapTiledJSON('kings-pass', 'tilemaps/kings-pass.json');
   }

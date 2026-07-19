@@ -2,10 +2,10 @@
 import json, sys, os
 
 TILE = 16
-SOLID = {"#", "B"}  # breakable counts as solid neighbor for autotiling
+SOLID = {"#", "B", "W"}  # breakables count as solid neighbors for autotiling
 OBJECT_TYPES = {"P": "player", "C": "crawlid", "V": "vengefly",
-                "B": "breakable", "b": "plank", "A": "charm", "E": "exit",
-                "D": "collapse", "G": "geocache", "S": "stalactite",
+                "B": "breakable", "W": "bigwall", "b": "plank", "A": "charm",
+                "E": "exit", "D": "collapse", "G": "geocache", "S": "stalactite",
                 "F": "beamfloor", "K": "beam"}
 SPIKE_GID = 17
 

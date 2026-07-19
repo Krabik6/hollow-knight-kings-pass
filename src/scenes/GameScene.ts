@@ -10,12 +10,14 @@ import { GeoState } from '../logic/geo';
 import { resetRun } from '../logic/run';
 import { Geo } from '../entities/Geo';
 import { Shade } from '../entities/Shade';
-import { Breakable } from '../entities/Breakable';
+import { Breakable, type WallKind } from '../entities/Breakable';
 import { Charm } from '../entities/Charm';
+import { GeoCacheBug } from '../entities/GeoCacheBug';
 import { CollapsingFloor } from '../entities/CollapsingFloor';
 import { Stalactite } from '../entities/Stalactite';
 import { EVT } from '../config';
 import { audio } from '../audio/AudioEngine';
+import { spawnDebris } from '../entities/debris';
 
 export class GameScene extends Phaser.Scene {
   level!: LevelData;
@@ -66,6 +68,7 @@ export class GameScene extends Phaser.Scene {
         this.enemies.add(new Vengefly(this, o.x! + 12, o.y! + 12, this.player));
       if (o.type === 'breakable') this.spawnBreakable(o.x! + 8, o.y! + 8, 'stone');
       if (o.type === 'plank') this.spawnBreakable(o.x! + 8, o.y! + 8, 'stone', 1);
+      if (o.type === 'bigwall') this.spawnBreakable(o.x! + 8, o.y! + 8, 'gate', 10, 48);
       if (o.type === 'charm' && !this.registry.get('charmTaken')) {
         const charm = new Charm(this, o.x! + 8, o.y! + 8);
         this.physics.add.overlap(this.player, charm, () => charm.pickup());
@@ -74,27 +77,52 @@ export class GameScene extends Phaser.Scene {
         const zone = this.add.zone(o.x! + 8, o.y! + 8, 16, 32);
         this.physics.add.existing(zone, true);
         this.physics.add.overlap(this.player, zone, () => this.finishLevel());
+        // the way out: a glowing carved doorway so the end reads as THE END
+        const ax = o.x! + 8, floorY = o.y! + 16;
+        this.add.image(ax, floorY - 28, 'exit-arch');
+        const glow = this.add.circle(ax, floorY - 24, 26, 0xffe2a0, 0.22)
+          .setBlendMode(Phaser.BlendModes.ADD);
+        this.tweens.add({ targets: glow, scale: 1.35, alpha: 0.1,
+          yoyo: true, repeat: -1, duration: 1400, ease: 'Sine.InOut' });
+        this.add.particles(ax, floorY - 4, 'geo', {
+          frame: 2, x: { min: -14, max: 14 },
+          speedY: { min: -28, max: -10 }, speedX: { min: -4, max: 4 },
+          scale: { start: 0.5, end: 0 }, alpha: { start: 0.9, end: 0 },
+          tint: 0xffedbe, lifespan: 1600, frequency: 220,
+        });
       }
       if (o.type === 'collapse' && !this.registry.get('floorCollapsed'))
         collapsing.addTile(o.x! + 8, o.y! + 8);
       if (o.type === 'beamfloor' && !this.registry.get('beamFloorBroken'))
         beamFloor.addTile(o.x! + 8, o.y! + 8);
       if (o.type === 'beam' && !this.registry.get('beamFloorBroken')) {
-        const beam = this.physics.add.staticImage(o.x! + 8, o.y! + 8, 'beam');
-        (beam.body as Phaser.Physics.Arcade.StaticBody).setSize(30, 30); // generous nail target
+        // diagonal wooden strut: top-left against the wall, bottom-right on the floor
+        const beam = this.physics.add.staticImage(o.x! + 12, o.y! + 32, 'beam');
+        (beam.body as Phaser.Physics.Arcade.StaticBody).setSize(48, 60); // generous nail target
         this.physics.add.overlap(this.nail, beam, () => {
           if (!this.nail.active || !beam.active) return;
           audio.hitEnemy();
           beamFloor.collapse();
-          this.tweens.add({ targets: beam, angle: 70, y: beam.y + 26, alpha: 0,
-            duration: 380, ease: 'Cubic.In',
+          // the strut slumps flat and splinters
+          this.tweens.add({ targets: beam, angle: 40, y: beam.y + 14, alpha: 0,
+            duration: 450, ease: 'Cubic.In',
             onComplete: () => beam.destroy() });
+          for (let i = 0; i < 4; i++) {
+            // splinters spawn along the diagonal
+            spawnDebris(this, this.level.terrain, {
+              x: beam.x - 20 + i * 13, y: beam.y - 22 + i * 15,
+              key: 'plank-pieces', frame: i % 3,
+              vx: Phaser.Math.Between(-70, 70), vy: Phaser.Math.Between(-160, -40),
+              lifeMs: Phaser.Math.Between(450, 700),
+            });
+          }
           beam.disableBody(true, false);
         });
       }
       if (o.type === 'geocache') this.pendingCaches.push({ x: o.x! + 8, y: o.y! + 8 });
       if (o.type === 'stalactite') {
-        const st = new Stalactite(this, o.x! + 8, o.y! + 12, this.player, this.level.terrain);
+        // +10 tucks the sprite top 2px into the ceiling tile — no visible seam
+        const st = new Stalactite(this, o.x! + 8, o.y! + 10, this.player, this.level.terrain);
         this.physics.add.collider(st, this.level.terrain, () => {
           if (st.falling) st.land();
         });
@@ -125,11 +153,6 @@ export class GameScene extends Phaser.Scene {
       Geo.burst(this, x, y, geo, this.geoGroup));
     this.physics.add.overlap(this.player, this.geoGroup, (_p, g) => {
       const geo = g as Geo;
-      const cacheId = geo.getData('cacheId') as string | undefined;
-      if (cacheId) {
-        const taken: string[] = this.registry.get('takenCaches') ?? [];
-        if (!taken.includes(cacheId)) this.registry.set('takenCaches', [...taken, cacheId]);
-      }
       geo.destroy();
       audio.geoPickup();
       geoState.collect(1);
@@ -141,11 +164,10 @@ export class GameScene extends Phaser.Scene {
     for (const c of this.pendingCaches) {
       const id = `cache-${c.x}-${c.y}`;
       if (takenCaches.includes(id)) continue;
-      for (let i = 0; i < 8; i++) {
-        const coin = new Geo(this, c.x + Phaser.Math.Between(-6, 6), c.y, true);
-        coin.setData('cacheId', id);
-        this.geoGroup.add(coin);
-      }
+      const bug = new GeoCacheBug(this, c.x, c.y, id, this.level.terrain, this.geoGroup);
+      this.physics.add.overlap(this.nail, bug, () => {
+        if (this.nail.active && bug.active) bug.hit(this.player.x, this.nail.swingId);
+      });
     }
 
     this.player.safeGroundValidator = (x, y) =>
@@ -204,15 +226,16 @@ export class GameScene extends Phaser.Scene {
       { geo: geoState.carried, timeMs: this.time.now - this.startedAt });
   }
 
-  private spawnBreakable(cx: number, cy: number, kind: 'stone' | 'plank', hp?: number) {
-    const wall = new Breakable(this, cx, cy, kind, this.level.terrain, hp);
+  private spawnBreakable(cx: number, cy: number, kind: WallKind,
+                         hp?: number, width?: number) {
+    const wall = new Breakable(this, cx, cy, kind, this.level.terrain, hp, width);
     const broken: string[] = this.registry.get('brokenWalls') ?? [];
     if (broken.includes(wall.id)) { wall.destroy(); return; }
     this.physics.add.collider(this.player, wall);
     this.physics.add.collider(this.enemies, wall);
     this.physics.add.overlap(this.nail, wall, () => {
       if (!this.nail.active || !wall.active) return;
-      wall.hit(this.player.x);
+      wall.hit(this.player.x, this.nail.swingId);
       this.player.recoil();
     });
   }
