@@ -4,7 +4,12 @@ const SHEETS: [string, string, number, number][] = [
   ['knight', 'knight.png', 24, 32], ['slash', 'slash.png', 32, 32],
   ['crawlid', 'crawlid.png', 24, 16], ['vengefly', 'vengefly.png', 24, 24],
   ['shade', 'shade.png', 24, 32], ['geo', 'geo.png', 8, 8],
-  ['breakable', 'breakable.png', 32, 48], ['masks', 'masks.png', 12, 12],
+  ['masks', 'masks.png', 12, 12],
+  ['stalactite-pieces', 'stalactite-pieces.png', 16, 8],
+  ['shards', 'shards.png', 8, 8],
+  ['cracks', 'cracks.png', 32, 32],
+  ['wall-pieces', 'wall-pieces.png', 16, 8],
+  ['plank-pieces', 'plank-pieces.png', 16, 8],
 ];
 
 export class BootScene extends Phaser.Scene {
@@ -20,6 +25,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('charm', 'charm.png');
     this.load.image('collapse', 'collapse.png');
     this.load.image('stalactite', 'stalactite.png');
+    this.load.image('beam', 'beam.png');
+    this.load.image('wall-stone', 'wall-stone.png');
+    this.load.image('wall-plank', 'wall-plank.png');
     this.load.setPath('');
     this.load.tilemapTiledJSON('kings-pass', 'tilemaps/kings-pass.json');
   }

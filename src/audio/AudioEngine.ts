@@ -70,6 +70,7 @@ class AudioEngine {
   swing() { this.noise(0.06, -20); }
   hitEnemy() { this.blip(220, 0.06, 'square', -14); this.noise(0.05, -18); }
   jump() { this.blip(330, 0.05, 'sine', -22); }
+  land() { this.noise(0.05, -22); }
   hurt() { this.blip(110, 0.2, 'sawtooth', -12); }
   enemyDie() { this.blip(160, 0.15, 'square', -14); this.noise(0.12, -14); }
   geoPickup() { this.blip(880, 0.05, 'sine', -20); this.blip(1320, 0.05, 'sine', -22); }

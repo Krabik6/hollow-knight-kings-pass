@@ -7,6 +7,7 @@ import { Crawlid } from '../entities/enemies/Crawlid';
 import { Vengefly } from '../entities/enemies/Vengefly';
 import { nailDamage } from '../logic/damage';
 import { GeoState } from '../logic/geo';
+import { resetRun } from '../logic/run';
 import { Geo } from '../entities/Geo';
 import { Shade } from '../entities/Shade';
 import { Breakable } from '../entities/Breakable';
@@ -26,6 +27,7 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   private startedAt = 0;
   private levelEnded = false;
+  private respawnPending = false;
   private pendingCaches: { x: number; y: number }[] = [];
 
   constructor() { super('game'); }
@@ -55,13 +57,15 @@ export class GameScene extends Phaser.Scene {
     this.enemies = this.add.group();
     this.pendingCaches = [];
     const collapsing = new CollapsingFloor(this, this.player);
+    const beamFloor = new CollapsingFloor(this, this.player,
+      { stepTrigger: false, registryKey: 'beamFloorBroken' });
     for (const o of this.level.objects) {
       if (o.type === 'crawlid')
         this.enemies.add(new Crawlid(this, o.x! + 12, o.y! + 8, this.level.terrain));
       if (o.type === 'vengefly')
         this.enemies.add(new Vengefly(this, o.x! + 12, o.y! + 12, this.player));
-      if (o.type === 'breakable') this.spawnBreakable(o.x! + 8, o.y! + 8);
-      if (o.type === 'plank') this.spawnBreakable(o.x! + 8, o.y! + 8, 1);
+      if (o.type === 'breakable') this.spawnBreakable(o.x! + 8, o.y! + 8, 'stone');
+      if (o.type === 'plank') this.spawnBreakable(o.x! + 8, o.y! + 8, 'stone', 1);
       if (o.type === 'charm' && !this.registry.get('charmTaken')) {
         const charm = new Charm(this, o.x! + 8, o.y! + 8);
         this.physics.add.overlap(this.player, charm, () => charm.pickup());
@@ -73,16 +77,32 @@ export class GameScene extends Phaser.Scene {
       }
       if (o.type === 'collapse' && !this.registry.get('floorCollapsed'))
         collapsing.addTile(o.x! + 8, o.y! + 8);
+      if (o.type === 'beamfloor' && !this.registry.get('beamFloorBroken'))
+        beamFloor.addTile(o.x! + 8, o.y! + 8);
+      if (o.type === 'beam' && !this.registry.get('beamFloorBroken')) {
+        const beam = this.physics.add.staticImage(o.x! + 8, o.y! + 8, 'beam');
+        (beam.body as Phaser.Physics.Arcade.StaticBody).setSize(30, 30); // generous nail target
+        this.physics.add.overlap(this.nail, beam, () => {
+          if (!this.nail.active || !beam.active) return;
+          audio.hitEnemy();
+          beamFloor.collapse();
+          this.tweens.add({ targets: beam, angle: 70, y: beam.y + 26, alpha: 0,
+            duration: 380, ease: 'Cubic.In',
+            onComplete: () => beam.destroy() });
+          beam.disableBody(true, false);
+        });
+      }
       if (o.type === 'geocache') this.pendingCaches.push({ x: o.x! + 8, y: o.y! + 8 });
       if (o.type === 'stalactite') {
-        const st = new Stalactite(this, o.x! + 8, o.y! + 12, this.player);
+        const st = new Stalactite(this, o.x! + 8, o.y! + 12, this.player, this.level.terrain);
         this.physics.add.collider(st, this.level.terrain, () => {
-          if (st.falling) st.shatter();
+          if (st.falling) st.land();
         });
         this.physics.add.overlap(this.player, st, () => {
-          if (!st.falling) return;
-          if (this.player.takeDamage(st.x)) this.emitHp();
-          st.shatter();
+          if (st.falling && this.player.takeDamage(st.x)) this.emitHp();
+        });
+        this.physics.add.overlap(this.nail, st, () => {
+          if (this.nail.active) st.hitByNail();
         });
       }
     }
@@ -138,6 +158,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard!.once('keydown', () => audio.init());
     this.dying = false;
     this.levelEnded = false;
+    this.respawnPending = false;
     this.startedAt = this.time.now;
     this.shade = undefined;
     this.input.keyboard!.on('keydown-ESC', () => {
@@ -183,16 +204,15 @@ export class GameScene extends Phaser.Scene {
       { geo: geoState.carried, timeMs: this.time.now - this.startedAt });
   }
 
-  private spawnBreakable(cx: number, cy: number, hp?: number) {
-    // anchor wall bottom to the tile's bottom edge (48px tall image on a 16px tile)
-    const wall = new Breakable(this, cx, cy + 8 - 24, hp);
+  private spawnBreakable(cx: number, cy: number, kind: 'stone' | 'plank', hp?: number) {
+    const wall = new Breakable(this, cx, cy, kind, this.level.terrain, hp);
     const broken: string[] = this.registry.get('brokenWalls') ?? [];
     if (broken.includes(wall.id)) { wall.destroy(); return; }
     this.physics.add.collider(this.player, wall);
     this.physics.add.collider(this.enemies, wall);
     this.physics.add.overlap(this.nail, wall, () => {
       if (!this.nail.active || !wall.active) return;
-      wall.hit();
+      wall.hit(this.player.x);
       this.player.recoil();
     });
   }
@@ -217,11 +237,19 @@ export class GameScene extends Phaser.Scene {
     this.nail.follow();
     if (this.nail.active && this.nail.dir === 'down' && this.spikesUnderNail())
       this.player.pogo();
-    if (this.playerTouchingSpikes() && !this.player.invulnerable && !this.player.deadFlag) {
-      if (this.player.takeDamage(this.player.x - this.player.facing)) {
-        this.emitHp();
-        if (this.player.hp > 0)
-          this.time.delayedCall(250, () => this.player.hazardRespawn());
+    if (this.playerTouchingSpikes() && !this.player.deadFlag && !this.respawnPending) {
+      // respawn is scheduled regardless of i-frames: standing in spikes is never ok
+      this.respawnPending = true;
+      if (this.player.takeDamage(this.player.x - this.player.facing)) this.emitHp();
+      if (this.player.deadFlag) {
+        this.respawnPending = false; // death flow takes over
+      } else {
+        this.cameras.main.fadeOut(110, 0, 0, 0);
+        this.time.delayedCall(130, () => {
+          this.player.hazardRespawn();
+          this.cameras.main.fadeIn(160);
+          this.respawnPending = false;
+        });
       }
     }
     if (this.player.deadFlag && !this.dying) {
@@ -231,9 +259,7 @@ export class GameScene extends Phaser.Scene {
       this.player.setVelocity(0, 0);
       (this.player.body as Phaser.Physics.Arcade.Body).setEnable(false);
       this.game.events.emit(EVT.PLAYER_DIED);
-      const geoState = this.registry.get('geoState') as GeoState;
-      geoState.onDeath();
-      this.registry.set('shadePos', { x: this.player.x, y: this.player.y });
+      resetRun(this.registry); // death = a completely fresh level
       this.game.events.emit(EVT.GEO, 0);
       this.cameras.main.fadeOut(900, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => {

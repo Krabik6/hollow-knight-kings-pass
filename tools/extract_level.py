@@ -45,10 +45,11 @@ def fill_entry(e, val):
             continue
         d.polygon([to_px(*p) for p in pts], fill=val)
 
+# solid colliders that are actually interactive objects, not permanent rock:
+# Hero_Solid = plank door plugs, Door = breakable exit door, Health Cocoon = prop
+NOT_ROCK = {'Hero_Solid', 'Door', 'Health Cocoon'}
 for e in data:
-    # 'Hero_Solid' boxes are the plank doors' solid plugs — the game removes
-    # them when the door breaks, so they must not become permanent walls
-    if e['layer'] == 8 and not e['trigger'] and e['name'] != 'Hero_Solid':
+    if e['layer'] == 8 and not e['trigger'] and e['name'] not in NOT_ROCK:
         fill_entry(e, 255)
 
 import numpy as np
@@ -129,15 +130,40 @@ for gy in range(1, H-1):
         if sarr[gy, gx] > 24 and grid[gy][gx] == '.':
             grid[gy][gx] = '^'; spike_tiles += 1
 
-# collapsing floor
+def snap_floor_marks(e, ch):
+    """Replace the rasterized floor tiles inside the collider bbox with `ch`."""
+    marked = []
+    for pts in shapes(e):
+        bx0 = min(p[0] for p in pts); bx1 = max(p[0] for p in pts)
+        by = sum(p[1] for p in pts) / len(pts)
+        gx0, gy0 = cell(bx0, by); gx1, _ = cell(bx1, by)
+        for gx in range(gx0, gx1 + 1):
+            for gy in range(max(1, gy0 - 4), min(H - 1, gy0 + 6)):
+                if grid[gy][gx] == '#':
+                    grid[gy][gx] = ch
+                    marked.append((gx, gy))
+                    break
+    return marked
+
+# step-collapse floor: the wide 'Collapser Tute 01' zone
+coll = [e for e in data if e['name'] == 'Collapser Tute 01']
+if coll:
+    widest = max(coll, key=lambda e: max(p[0] for s in shapes(e) for p in s) -
+                                     min(p[0] for s in shapes(e) for p in s))
+    snap_floor_marks(widest, 'D')
+
+# beam-held floor: 'Break Floor 1' breaks when the support beam is struck
 for e in data:
     if 'break floor' in e['name'].lower():
-        for pts in shapes(e):
-            bx0 = min(p[0] for p in pts); bx1 = max(p[0] for p in pts)
-            by = sum(p[1] for p in pts) / len(pts)
-            gx0, gy = cell(bx0, by); gx1, _ = cell(bx1, by)
-            for gx in range(gx0, gx1 + 1):
-                grid[gy][gx] = 'D'
+        marks = snap_floor_marks(e, 'F')
+        if marks:
+            # beam hangs under the floor: first open cell below the middle column
+            mx = sorted(m[0] for m in marks)[len(marks) // 2]
+            my = max(m[1] for m in marks if m[0] == mx)
+            for gy in range(my + 1, min(H - 1, my + 5)):
+                if grid[gy][mx] == '.':
+                    grid[gy][mx] = 'K'
+                    break
 
 # enemies
 placed = {'C': 0, 'V': 0}
@@ -178,6 +204,13 @@ for e in data:
         cx, cy = center(e)
         put_grounded('b', cx, cy)
 
+# the big exit door (solid 'Door' collider) becomes a 3-hit breakable
+for e in data:
+    if e['name'] == 'Door' and e['layer'] == 8 and not e['trigger']:
+        cx, cy = center(e)
+        pts = [p for s in shapes(e) for p in s]
+        put_grounded('B', cx, min(p[1] for p in pts) + 1)
+
 # Secret Mask zones = hidden rooms; put a 3-hit stone wall at each entrance
 # (right edge of the mask box, where the room meets the main space)
 for e in data:
@@ -186,6 +219,31 @@ for e in data:
         xr = max(p[0] for p in pts)
         cy = sum(p[1] for p in pts) / len(pts)
         put_grounded('B', xr - 0.5, cy)
+
+# ---------- hand-tuned polish over the raw extraction ----------
+# 1) pocket left of the collapser fall: drop the awkward overhang block, add geo
+for gx in range(112, 118):
+    if grid[29][gx] == '#':
+        grid[29][gx] = '.'
+if grid[32][108] == '.':
+    grid[32][108] = 'G'
+
+# 2) finale: seal the right passage with rock; the only way out is a breakable
+#    wall, and the finish trigger sits right behind it
+if grid[19][193] == 'E': grid[19][193] = '.'   # old floating exit zone
+if grid[24][191] == 'B': grid[24][191] = '.'   # old door placement
+for gy in range(11, 22):
+    for gx in range(194, 210):
+        grid[gy][gx] = '#'
+for gy in range(22, 25):
+    for gx in range(194, 208):
+        grid[gy][gx] = '.'
+    grid[gy][208] = '#'
+    grid[gy][209] = '#'
+for gx in range(194, 210):
+    grid[25][gx] = '#'   # solid tunnel floor: no pit behind the seal
+grid[24][196] = 'B'      # 3-hit seal
+grid[24][204] = 'E'      # breaking through it ends the level
 
 with open(f"{HERE}/level.txt", "w") as f:
     f.write("\n".join("".join(row) for row in grid) + "\n")

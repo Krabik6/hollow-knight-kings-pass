@@ -144,6 +144,126 @@ def collapse_tile():
     d.line([9, 9, 12, 15], fill=PAL["rock_lo"], width=1)
     return img
 
+def stalactite_pieces():
+    """Three broken sections of the stalactite: cap, middle chunk, tip."""
+    frames = []
+    img, d = frame(16, 8)   # cap: wide slab with ragged bottom
+    d.polygon([(1, 0), (14, 0), (13, 4), (10, 7), (6, 5), (3, 7)], fill=PAL["rock_hi"])
+    d.polygon([(3, 0), (7, 0), (7, 5), (4, 4)], fill=PAL["rock"])
+    frames.append(img)
+    img, d = frame(16, 8)   # middle: angular chunk
+    d.polygon([(4, 0), (12, 1), (13, 6), (8, 7), (3, 5)], fill=PAL["rock_hi"])
+    d.polygon([(5, 1), (8, 1), (8, 6), (5, 4)], fill=PAL["rock"])
+    d.line([12, 2, 12, 5], fill=PAL["rock_lo"])
+    frames.append(img)
+    img, d = frame(16, 8)   # tip: sharp point
+    d.polygon([(6, 0), (10, 0), (8, 7)], fill=PAL["rock_hi"])
+    d.polygon([(7, 0), (8, 0), (8, 5)], fill=PAL["rock"])
+    frames.append(img)
+    return frames
+
+def shard_frames():
+    """Small angular rock shards."""
+    specs = [
+        [(1, 1), (6, 0), (7, 5), (3, 6)],
+        [(0, 3), (5, 0), (7, 6)],
+        [(2, 0), (7, 2), (5, 7), (0, 5)],
+        [(3, 0), (7, 4), (1, 6)],
+    ]
+    frames = []
+    for i, poly in enumerate(specs):
+        img, d = frame(8, 8)
+        d.polygon(poly, fill=PAL["rock_hi"] if i % 2 else PAL["mask_shade"])
+        x0, y0 = poly[0]
+        d.line([x0, y0, poly[1][0], poly[1][1]], fill=PAL["rock_lo"])
+        frames.append(img)
+    return frames
+
+WOOD = (122, 88, 52, 255)
+WOOD_D = (88, 60, 34, 255)
+WOOD_H = (150, 114, 72, 255)
+
+def wall_stone_segment():
+    """32x16 vertically tileable masonry segment."""
+    img, d = frame(32, 16)
+    d.rectangle([0, 0, 31, 15], fill=PAL["rock"])
+    for row, (y0, y1) in enumerate([(0, 7), (8, 15)]):
+        off = 0 if row % 2 == 0 else 8
+        for x0 in range(-8 + off, 40, 16):
+            d.rectangle([x0, y0, x0 + 15, y1], outline=PAL["rock_lo"])
+            d.line([x0 + 1, y0 + 1, x0 + 14, y0 + 1], fill=PAL["rock_hi"])
+    d.point([(5, 4), (20, 11), (27, 3), (12, 13)], fill=PAL["rock_hi"])
+    return img
+
+def wall_plank_segment():
+    """32x16 vertically tileable wooden boards segment."""
+    img, d = frame(32, 16)
+    for i in range(4):
+        x0 = i * 8
+        d.rectangle([x0, 0, x0 + 7, 15], fill=WOOD)
+        d.line([x0, 0, x0, 15], fill=WOOD_D)
+        d.line([x0 + 7, 0, x0 + 7, 15], fill=WOOD_D)
+        d.line([x0 + 3, 1, x0 + 3, 14], fill=WOOD_D if i % 2 else WOOD_H)
+        d.point([(x0 + 5, 3 + i * 3), (x0 + 2, 10 - i * 2)], fill=WOOD_D)
+    return img
+
+def crack_frames():
+    """32x32 crack decals: small starter crack, then a branched break-up."""
+    dark = (8, 12, 18, 235)
+    f0, d = frame(32, 32)
+    d.line([16, 10, 14, 15], fill=dark, width=1)
+    d.line([14, 15, 17, 20], fill=dark, width=1)
+    f1, d = frame(32, 32)
+    d.line([16, 4, 13, 12], fill=dark, width=2)
+    d.line([13, 12, 18, 19], fill=dark, width=2)
+    d.line([18, 19, 14, 28], fill=dark, width=2)
+    d.line([13, 12, 7, 16], fill=dark, width=1)
+    d.line([18, 19, 24, 22], fill=dark, width=1)
+    d.line([16, 4, 20, 9], fill=dark, width=1)
+    return [f0, f1]
+
+def wall_pieces():
+    """16x8 masonry chunks for the break-up burst."""
+    frames = []
+    img, d = frame(16, 8)
+    d.polygon([(1, 1), (13, 0), (14, 6), (8, 7), (2, 6)], fill=PAL["rock"])
+    d.line([2, 2, 12, 1], fill=PAL["rock_hi"])
+    d.line([13, 1, 14, 5], fill=PAL["rock_lo"])
+    frames.append(img)
+    img, d = frame(16, 8)
+    d.polygon([(2, 0), (10, 1), (12, 7), (4, 6), (0, 4)], fill=PAL["rock"])
+    d.line([3, 1, 9, 2], fill=PAL["rock_hi"])
+    frames.append(img)
+    img, d = frame(16, 8)
+    d.polygon([(5, 0), (14, 2), (11, 7), (3, 5)], fill=PAL["rock_hi"])
+    d.line([6, 1, 12, 3], fill=PAL["rock_lo"])
+    frames.append(img)
+    return frames
+
+def plank_pieces():
+    """16x8 wood splinters."""
+    frames = []
+    img, d = frame(16, 8)
+    d.polygon([(0, 3), (14, 1), (15, 4), (2, 6)], fill=WOOD)
+    d.line([1, 4, 13, 2], fill=WOOD_H)
+    frames.append(img)
+    img, d = frame(16, 8)
+    d.polygon([(1, 5), (12, 0), (14, 2), (4, 7)], fill=WOOD_D)
+    frames.append(img)
+    img, d = frame(16, 8)
+    d.polygon([(0, 1), (9, 3), (15, 6), (5, 5)], fill=WOOD)
+    d.line([2, 2, 8, 3], fill=WOOD_D)
+    frames.append(img)
+    return frames
+
+def beam_sprite():
+    img, d = frame(16, 16)
+    wood = (122, 88, 52, 255)
+    wood_hi = (156, 118, 74, 255)
+    d.line([1, 14, 14, 1], fill=wood, width=5)
+    d.line([2, 13, 13, 2], fill=wood_hi, width=1)
+    return img
+
 def stalactite_sprite():
     img, d = frame(16, 24)
     d.polygon([(2, 0), (14, 0), (13, 6), (11, 12), (8, 23), (5, 12), (3, 6)],
@@ -181,6 +301,14 @@ def main():
     sheet([mask_frame(True), mask_frame(False)]).save(f"{OUT}/masks.png")
     collapse_tile().save(f"{OUT}/collapse.png")
     stalactite_sprite().save(f"{OUT}/stalactite.png")
+    sheet(stalactite_pieces()).save(f"{OUT}/stalactite-pieces.png")
+    sheet(shard_frames()).save(f"{OUT}/shards.png")
+    beam_sprite().save(f"{OUT}/beam.png")
+    wall_stone_segment().save(f"{OUT}/wall-stone.png")
+    wall_plank_segment().save(f"{OUT}/wall-plank.png")
+    sheet(crack_frames()).save(f"{OUT}/cracks.png")
+    sheet(wall_pieces()).save(f"{OUT}/wall-pieces.png")
+    sheet(plank_pieces()).save(f"{OUT}/plank-pieces.png")
     print("sprites written to", OUT)
 
 if __name__ == "__main__":

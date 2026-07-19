@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CONFIG, EVT } from '../config';
 import { audio } from '../audio/AudioEngine';
+import { resetRun } from '../logic/run';
 
 export class UIScene extends Phaser.Scene {
   private geoText!: Phaser.GameObjects.Text;
@@ -48,13 +49,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   private restartGame() {
-    this.registry.set('geoState', undefined);
-    this.registry.set('shadePos', null);
-    this.registry.set('hasFury', false);
-    this.registry.set('charmTaken', false);
-    this.registry.set('brokenWalls', []);
-    this.registry.set('floorCollapsed', false);
-    this.registry.set('takenCaches', []);
+    resetRun(this.registry);
     this.anims.resumeAll();
     audio.setPaused(false);
     this.pauseOverlay?.destroy();
