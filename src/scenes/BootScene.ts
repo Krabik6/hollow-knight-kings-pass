@@ -20,6 +20,8 @@ export class BootScene extends Phaser.Scene {
   constructor() { super('boot'); }
 
   preload() {
+    this.cameras.main.setZoom(CONFIG.SS);
+    this.cameras.main.centerOn(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2);
     const bar = this.add.rectangle(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, 0, 4, 0xe8eef2);
     this.load.on('progress', (p: number) => bar.setSize(200 * p, 4));
     this.load.setPath('sprites/');

@@ -1,6 +1,9 @@
 export const CONFIG = {
-  WIDTH: 432,   // ~27 tiles visible — HK-like framing, integer pixel scale
+  WIDTH: 432,   // logical view: ~27 tiles visible — HK-like framing
   HEIGHT: 243,  // 16:9, so Scale.FIT fills the browser without letterboxing
+  // canvas renders at WIDTH*SS x HEIGHT*SS and cameras zoom by SS: art stays
+  // chunky but motion quantizes to 1/SS px — scroll/fall judder disappears
+  SS: 4,
   TILE: 16,
   GRAVITY: 760,
   RUN_SPEED: 200,

@@ -6,8 +6,9 @@ import { UIScene } from './scenes/UIScene';
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
-  width: CONFIG.WIDTH,
-  height: CONFIG.HEIGHT,
+  // supersampled canvas: logical view is WIDTH x HEIGHT, cameras zoom by SS
+  width: CONFIG.WIDTH * CONFIG.SS,
+  height: CONFIG.HEIGHT * CONFIG.SS,
   pixelArt: true,
   backgroundColor: '#0d1420',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },

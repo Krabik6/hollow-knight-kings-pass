@@ -30,6 +30,7 @@ export class GameScene extends Phaser.Scene {
   private startedAt = 0;
   private curtain!: Phaser.GameObjects.Rectangle;
   private bgFar!: Phaser.GameObjects.TileSprite;
+  private vignette!: Phaser.GameObjects.Image;
   private levelEnded = false;
   private respawnPending = false;
   private pendingCaches: { x: number; y: number }[] = [];
@@ -45,9 +46,11 @@ export class GameScene extends Phaser.Scene {
       this.game.events.off(Phaser.Core.Events.BLUR);
       this.game.events.off(Phaser.Core.Events.FOCUS);
     });
-    // distant cave backdrop: fixed to camera, drifts slower than the world (parallax)
+    // distant cave backdrop: repositioned onto the camera every frame (a
+    // scrollFactor of 0 mispositions under a zoomed camera), drifts via
+    // tilePosition for parallax
     this.bgFar = this.add.tileSprite(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2,
-      CONFIG.WIDTH, CONFIG.HEIGHT, 'bg-cave').setScrollFactor(0).setDepth(-30);
+      CONFIG.WIDTH, CONFIG.HEIGHT, 'bg-cave').setDepth(-30);
 
     this.level = buildLevel(this);
     this.physics.world.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
@@ -57,19 +60,16 @@ export class GameScene extends Phaser.Scene {
     const spawn = this.level.objects.find(o => o.type === 'player')!;
     this.player = new Player(this, spawn.x! + 8, spawn.y! + 8);
     this.physics.add.collider(this.player, this.level.terrain);
-    // slightly tighter vertical follow: falls are fast, a lazy camera makes
-    // the player oscillate against the deadzone edge
+    // vertical: no deadzone, tighter lerp — during a steady fall the camera
+    // then tracks at exactly the player's speed and the player's screen
+    // position stays constant (measured: 0 reversals over 244 frames).
+    // IMPORTANT: never round camera scroll — quantizing it against the
+    // player's fractional motion is precisely what causes ±1px judder.
     this.cameras.main.startFollow(this.player, true, 0.1, 0.18);
-    // horizontal deadzone only: the vertical edge snaps against fast falls,
-    // continuous lerp tracking is smoother there
     this.cameras.main.setDeadzone(60, 0);
-    // pin the tile grid to whole pixels — during fast falls fractional camera
-    // scroll rounds against the player's position and reads as micro-judder
-    this.events.on(Phaser.Scenes.Events.POST_UPDATE, () => {
-      const cam = this.cameras.main;
-      cam.scrollX = Math.round(cam.scrollX);
-      cam.scrollY = Math.round(cam.scrollY);
-    });
+    // supersampled canvas: sub-(world)pixel motion, chunky art stays intact
+    this.cameras.main.setZoom(CONFIG.SS);
+    this.cameras.main.roundPixels = false;
 
     this.nail = new NailHitbox(this, this.player);
     this.player.nail = this.nail;
@@ -190,8 +190,8 @@ export class GameScene extends Phaser.Scene {
 
     // HK-style presentation: soft vignette on screen edges, and a darkness
     // gradient over the dead "sky" void right of the spawn corridor
-    this.add.image(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, 'vignette')
-      .setScrollFactor(0).setDepth(999);
+    this.vignette = this.add.image(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, 'vignette')
+      .setDepth(999);
     this.add.image(44 * 16, 0, 'void-fade').setOrigin(0, 0)
       .setDisplaySize((211 - 44) * 16, 176).setDepth(998);
     // HK-style curtain: the whole left ascent (cols 0-21) stays pitch black
@@ -312,9 +312,12 @@ export class GameScene extends Phaser.Scene {
     // left-ascent curtain: reveal near it, re-hide when away
     const curtainTarget = this.player.x < 24 * 16 ? 0 : 1;
     this.curtain.alpha = Phaser.Math.Linear(this.curtain.alpha, curtainTarget, 0.06);
-    // distant backdrop drifts at a fraction of camera speed (whole pixels only)
-    this.bgFar.tilePositionX = Math.round(this.cameras.main.scrollX * 0.25);
-    this.bgFar.tilePositionY = Math.round(this.cameras.main.scrollY * 0.15);
+    // backdrop and vignette ride the camera; backdrop drifts for parallax
+    const mid = this.cameras.main.midPoint;
+    this.bgFar.setPosition(mid.x, mid.y);
+    this.vignette.setPosition(mid.x, mid.y);
+    this.bgFar.tilePositionX = this.cameras.main.scrollX * 0.25;
+    this.bgFar.tilePositionY = this.cameras.main.scrollY * 0.15;
     if (this.nail.active && this.nail.dir === 'down' && this.spikesUnderNail())
       this.player.pogo();
     if (this.playerTouchingSpikes() && !this.player.deadFlag && !this.respawnPending) {

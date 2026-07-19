@@ -12,6 +12,9 @@ export class UIScene extends Phaser.Scene {
   constructor() { super('ui'); }
 
   create() {
+    // HUD lives in logical 432x243 space on the supersampled canvas
+    this.cameras.main.setZoom(CONFIG.SS);
+    this.cameras.main.centerOn(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2);
     this.masks = [];
     for (let i = 0; i < CONFIG.PLAYER_MAX_HP; i++)
       this.masks.push(this.add.sprite(14 + i * 16, 16, 'masks', 0));
