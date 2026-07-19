@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 export class Geo extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, persistent = false) {
     super(scene, x, y, 'geo', 0);
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -13,9 +13,10 @@ export class Geo extends Phaser.Physics.Arcade.Sprite {
         frames: scene.anims.generateFrameNumbers('geo', { start: 0, end: 3 }),
         frameRate: 8, repeat: -1 });
     this.play('geo-spin');
-    scene.time.delayedCall(8000, () => this.active &&
-      scene.tweens.add({ targets: this, alpha: 0, duration: 1000,
-        onComplete: () => this.destroy() }));
+    if (!persistent)
+      scene.time.delayedCall(8000, () => this.active &&
+        scene.tweens.add({ targets: this, alpha: 0, duration: 1000,
+          onComplete: () => this.destroy() }));
   }
 
   static burst(scene: Phaser.Scene, x: number, y: number, n: number,

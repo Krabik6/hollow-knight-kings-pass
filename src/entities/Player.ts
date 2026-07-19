@@ -30,7 +30,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setBodySize(14, 24).setOffset(5, 8);
-    this.setMaxVelocity(CONFIG.RUN_SPEED, CONFIG.MAX_FALL_SPEED);
+    this.setMaxVelocity(CONFIG.RUN_SPEED, 1000); // fall speed is clamped manually in update
     this.setCollideWorldBounds(true);
     const K = Phaser.Input.Keyboard.KeyCodes;
     const kb = scene.input.keyboard!;
@@ -65,8 +65,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   private trackSafeGround() {
     const body = this.body as Phaser.Physics.Arcade.Body;
-    if (body.blocked.down && Math.abs(body.velocity.x) < 1 &&
-        this.safeGroundValidator(this.x, this.y))
+    if (body.blocked.down && this.safeGroundValidator(this.x, this.y))
       this.safeGround.set(this.x, this.y);
   }
 
@@ -152,6 +151,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (!inp.jumpDown && body.velocity.y < 0)
         this.setVelocityY(body.velocity.y * CONFIG.JUMP_CUT_MULT);
     }
+
+    // terminal fall speed (max velocity is asymmetric: jumps may exceed it upward)
+    if (body.velocity.y > CONFIG.MAX_FALL_SPEED)
+      this.setVelocityY(CONFIG.MAX_FALL_SPEED);
 
     const prev = this.state;
     this.state = nextState(this.state, {

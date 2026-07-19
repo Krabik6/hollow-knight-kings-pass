@@ -11,6 +11,8 @@ import { Geo } from '../entities/Geo';
 import { Shade } from '../entities/Shade';
 import { Breakable } from '../entities/Breakable';
 import { Charm } from '../entities/Charm';
+import { CollapsingFloor } from '../entities/CollapsingFloor';
+import { Stalactite } from '../entities/Stalactite';
 import { EVT } from '../config';
 import { audio } from '../audio/AudioEngine';
 
@@ -24,10 +26,19 @@ export class GameScene extends Phaser.Scene {
   private dying = false;
   private startedAt = 0;
   private levelEnded = false;
+  private pendingCaches: { x: number; y: number }[] = [];
 
   constructor() { super('game'); }
 
   create() {
+    this.input.keyboard!.resetKeys(); // drop any stuck key state from before a restart
+    // stuck-key safety net: any focus change clears held keys
+    this.game.events.on(Phaser.Core.Events.BLUR, () => this.input.keyboard?.resetKeys());
+    this.game.events.on(Phaser.Core.Events.FOCUS, () => this.input.keyboard?.resetKeys());
+    this.events.once('shutdown', () => {
+      this.game.events.off(Phaser.Core.Events.BLUR);
+      this.game.events.off(Phaser.Core.Events.FOCUS);
+    });
     this.level = buildLevel(this);
     this.physics.world.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
     this.cameras.main.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
@@ -42,12 +53,15 @@ export class GameScene extends Phaser.Scene {
     this.player.nail = this.nail;
 
     this.enemies = this.add.group();
+    this.pendingCaches = [];
+    const collapsing = new CollapsingFloor(this, this.player);
     for (const o of this.level.objects) {
       if (o.type === 'crawlid')
         this.enemies.add(new Crawlid(this, o.x! + 12, o.y! + 8, this.level.terrain));
       if (o.type === 'vengefly')
         this.enemies.add(new Vengefly(this, o.x! + 12, o.y! + 12, this.player));
       if (o.type === 'breakable') this.spawnBreakable(o.x! + 8, o.y! + 8);
+      if (o.type === 'plank') this.spawnBreakable(o.x! + 8, o.y! + 8, 1);
       if (o.type === 'charm' && !this.registry.get('charmTaken')) {
         const charm = new Charm(this, o.x! + 8, o.y! + 8);
         this.physics.add.overlap(this.player, charm, () => charm.pickup());
@@ -56,6 +70,20 @@ export class GameScene extends Phaser.Scene {
         const zone = this.add.zone(o.x! + 8, o.y! + 8, 16, 32);
         this.physics.add.existing(zone, true);
         this.physics.add.overlap(this.player, zone, () => this.finishLevel());
+      }
+      if (o.type === 'collapse' && !this.registry.get('floorCollapsed'))
+        collapsing.addTile(o.x! + 8, o.y! + 8);
+      if (o.type === 'geocache') this.pendingCaches.push({ x: o.x! + 8, y: o.y! + 8 });
+      if (o.type === 'stalactite') {
+        const st = new Stalactite(this, o.x! + 8, o.y! + 12, this.player);
+        this.physics.add.collider(st, this.level.terrain, () => {
+          if (st.falling) st.shatter();
+        });
+        this.physics.add.overlap(this.player, st, () => {
+          if (!st.falling) return;
+          if (this.player.takeDamage(st.x)) this.emitHp();
+          st.shatter();
+        });
       }
     }
     this.physics.add.collider(this.enemies, this.level.terrain);
@@ -76,12 +104,29 @@ export class GameScene extends Phaser.Scene {
     this.events.on('enemy-died', ({ x, y, geo }: { x: number; y: number; geo: number }) =>
       Geo.burst(this, x, y, geo, this.geoGroup));
     this.physics.add.overlap(this.player, this.geoGroup, (_p, g) => {
-      (g as Geo).destroy();
+      const geo = g as Geo;
+      const cacheId = geo.getData('cacheId') as string | undefined;
+      if (cacheId) {
+        const taken: string[] = this.registry.get('takenCaches') ?? [];
+        if (!taken.includes(cacheId)) this.registry.set('takenCaches', [...taken, cacheId]);
+      }
+      geo.destroy();
       audio.geoPickup();
       geoState.collect(1);
       this.game.events.emit(EVT.GEO, geoState.carried);
     });
     this.game.events.emit(EVT.GEO, geoState.carried);
+
+    const takenCaches: string[] = this.registry.get('takenCaches') ?? [];
+    for (const c of this.pendingCaches) {
+      const id = `cache-${c.x}-${c.y}`;
+      if (takenCaches.includes(id)) continue;
+      for (let i = 0; i < 8; i++) {
+        const coin = new Geo(this, c.x + Phaser.Math.Between(-6, 6), c.y, true);
+        coin.setData('cacheId', id);
+        this.geoGroup.add(coin);
+      }
+    }
 
     this.player.safeGroundValidator = (x, y) =>
       this.level.spikes.getTilesWithinWorldXY(x - 16, y - 16, 32, 40)
@@ -138,12 +183,13 @@ export class GameScene extends Phaser.Scene {
       { geo: geoState.carried, timeMs: this.time.now - this.startedAt });
   }
 
-  private spawnBreakable(cx: number, cy: number) {
+  private spawnBreakable(cx: number, cy: number, hp?: number) {
     // anchor wall bottom to the tile's bottom edge (48px tall image on a 16px tile)
-    const wall = new Breakable(this, cx, cy + 8 - 24);
+    const wall = new Breakable(this, cx, cy + 8 - 24, hp);
     const broken: string[] = this.registry.get('brokenWalls') ?? [];
     if (broken.includes(wall.id)) { wall.destroy(); return; }
     this.physics.add.collider(this.player, wall);
+    this.physics.add.collider(this.enemies, wall);
     this.physics.add.overlap(this.nail, wall, () => {
       if (!this.nail.active || !wall.active) return;
       wall.hit();

@@ -2,6 +2,13 @@ import * as Tone from 'tone';
 
 class AudioEngine {
   private ready = false;
+  muted = false;
+
+  toggleMute(): boolean {
+    this.muted = !this.muted;
+    Tone.getDestination().mute = this.muted;
+    return this.muted;
+  }
 
   async init() {
     if (this.ready) return;

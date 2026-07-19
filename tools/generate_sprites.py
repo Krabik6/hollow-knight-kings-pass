@@ -134,6 +134,24 @@ def tile(mask=None, kind="terrain"):
         d.point([(4, 4), (10, 9), (13, 2), (2, 12)], fill=PAL["rock_hi"])
     return img
 
+def collapse_tile():
+    img, d = frame(16, 16)
+    d.rectangle([0, 0, 15, 15], fill=PAL["rock"])
+    d.rectangle([0, 0, 15, 1], fill=PAL["rock_hi"])
+    d.line([4, 2, 7, 8], fill=PAL["rock_lo"], width=1)
+    d.line([7, 8, 5, 14], fill=PAL["rock_lo"], width=1)
+    d.line([11, 3, 9, 9], fill=PAL["rock_lo"], width=1)
+    d.line([9, 9, 12, 15], fill=PAL["rock_lo"], width=1)
+    return img
+
+def stalactite_sprite():
+    img, d = frame(16, 24)
+    d.polygon([(2, 0), (14, 0), (13, 6), (11, 12), (8, 23), (5, 12), (3, 6)],
+              fill=PAL["rock_hi"])
+    d.polygon([(4, 0), (8, 0), (8, 20), (6, 12), (4, 5)], fill=PAL["rock"])
+    d.line([8, 14, 8, 22], fill=PAL["rock_lo"], width=1)
+    return img
+
 def mask_frame(full):
     img, d = frame(12, 12)
     c = PAL["mask"] if full else PAL["rock_lo"]
@@ -161,6 +179,8 @@ def main():
             [tile(kind="deco") for _ in range(3)]
     sheet(tiles).save(f"{OUT}/cave-tiles.png")
     sheet([mask_frame(True), mask_frame(False)]).save(f"{OUT}/masks.png")
+    collapse_tile().save(f"{OUT}/collapse.png")
+    stalactite_sprite().save(f"{OUT}/stalactite.png")
     print("sprites written to", OUT)
 
 if __name__ == "__main__":

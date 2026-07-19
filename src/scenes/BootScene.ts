@@ -18,6 +18,8 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(key, file, { frameWidth: w, frameHeight: h });
     this.load.image('cave-tiles', 'cave-tiles.png');
     this.load.image('charm', 'charm.png');
+    this.load.image('collapse', 'collapse.png');
+    this.load.image('stalactite', 'stalactite.png');
     this.load.setPath('');
     this.load.tilemapTiledJSON('kings-pass', 'tilemaps/kings-pass.json');
   }

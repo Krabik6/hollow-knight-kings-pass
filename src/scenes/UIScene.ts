@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CONFIG, EVT } from '../config';
+import { audio } from '../audio/AudioEngine';
 
 export class UIScene extends Phaser.Scene {
   private geoText!: Phaser.GameObjects.Text;
@@ -13,6 +14,11 @@ export class UIScene extends Phaser.Scene {
       this.masks.push(this.add.sprite(14 + i * 16, 16, 'masks', 0));
     this.add.sprite(16, 40, 'geo', 0).setScale(1.5);
     this.geoText = this.add.text(26, 34, '0', { fontSize: '12px', color: '#e8eef2' });
+    this.input.keyboard!.on('keydown-M', () =>
+      this.onNotify(audio.toggleMute() ? 'Sound off' : 'Sound on'));
+    this.input.keyboard!.on('keydown-R', () => {
+      if (this.pauseOverlay) this.restartGame();
+    });
     this.game.events.on(EVT.GEO, this.onGeo, this);
     this.game.events.on(EVT.HP, this.onHp, this);
     this.game.events.on(EVT.PLAYER_DIED, this.onDeath, this);
@@ -35,9 +41,27 @@ export class UIScene extends Phaser.Scene {
     if (!paused) { this.pauseOverlay?.destroy(); this.pauseOverlay = undefined; return; }
     this.pauseOverlay = this.add.container(0, 0, [
       this.add.rectangle(320, 180, 640, 360, 0x000000, 0.6),
-      this.add.text(320, 170, 'PAUSED', { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
-      this.add.text(320, 200, 'Esc to resume', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
+      this.add.text(320, 165, 'PAUSED', { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
+      this.add.text(320, 195, 'Esc to resume', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
+      this.add.text(320, 212, 'R to restart level', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
     ]);
+  }
+
+  private restartGame() {
+    this.registry.set('geoState', undefined);
+    this.registry.set('shadePos', null);
+    this.registry.set('hasFury', false);
+    this.registry.set('charmTaken', false);
+    this.registry.set('brokenWalls', []);
+    this.registry.set('floorCollapsed', false);
+    this.registry.set('takenCaches', []);
+    this.anims.resumeAll();
+    audio.setPaused(false);
+    this.pauseOverlay?.destroy();
+    this.pauseOverlay = undefined;
+    this.scene.stop('game');
+    this.scene.start('game');
+    this.scene.restart();
   }
 
   private onEnd({ geo, timeMs }: { geo: number; timeMs: number }) {
@@ -49,16 +73,7 @@ export class UIScene extends Phaser.Scene {
         { fontSize: '12px', color: '#8fa8bf', align: 'center' }).setOrigin(0.5),
       this.add.text(320, 230, 'Press R to restart', { fontSize: '11px', color: '#e8eef2' }).setOrigin(0.5),
     ]);
-    this.input.keyboard!.once('keydown-R', () => {
-      this.registry.set('geoState', undefined);
-      this.registry.set('shadePos', null);
-      this.registry.set('hasFury', false);
-      this.registry.set('charmTaken', false);
-      this.registry.set('brokenWalls', []);
-      this.scene.stop('game');
-      this.scene.start('game');
-      this.scene.restart();
-    });
+    this.input.keyboard!.once('keydown-R', () => this.restartGame());
   }
 
   private onNotify(text: string) {
