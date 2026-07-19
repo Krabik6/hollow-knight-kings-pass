@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { CONFIG, EVT } from '../config';
+
+const CX = CONFIG.WIDTH / 2, CY = CONFIG.HEIGHT / 2;
 import { audio } from '../audio/AudioEngine';
 import { resetRun } from '../logic/run';
 
@@ -41,10 +43,10 @@ export class UIScene extends Phaser.Scene {
   private onPause(paused: boolean) {
     if (!paused) { this.pauseOverlay?.destroy(); this.pauseOverlay = undefined; return; }
     this.pauseOverlay = this.add.container(0, 0, [
-      this.add.rectangle(320, 180, 640, 360, 0x000000, 0.6),
-      this.add.text(320, 165, 'PAUSED', { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
-      this.add.text(320, 195, 'Esc to resume', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
-      this.add.text(320, 212, 'R to restart level', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
+      this.add.rectangle(CX, CY, CONFIG.WIDTH, CONFIG.HEIGHT, 0x000000, 0.6),
+      this.add.text(CX, CY - 15, 'PAUSED', { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
+      this.add.text(CX, CY + 15, 'Esc to resume', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
+      this.add.text(CX, CY + 32, 'R to restart level', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
     ]);
   }
 
@@ -62,24 +64,24 @@ export class UIScene extends Phaser.Scene {
   private onEnd({ geo, timeMs }: { geo: number; timeMs: number }) {
     const secs = Math.round(timeMs / 1000);
     this.add.container(0, 0, [
-      this.add.rectangle(320, 180, 640, 360, 0x000000, 0.85),
-      this.add.text(320, 140, "King's Pass complete", { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
-      this.add.text(320, 180, `Geo collected: ${geo}\nTime: ${secs}s`,
+      this.add.rectangle(CX, CY, CONFIG.WIDTH, CONFIG.HEIGHT, 0x000000, 0.85),
+      this.add.text(CX, CY - 40, "King's Pass complete", { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
+      this.add.text(CX, CY, `Geo collected: ${geo}\nTime: ${secs}s`,
         { fontSize: '12px', color: '#8fa8bf', align: 'center' }).setOrigin(0.5),
-      this.add.text(320, 230, 'Press R to restart', { fontSize: '11px', color: '#e8eef2' }).setOrigin(0.5),
+      this.add.text(CX, CY + 50, 'Press R to restart', { fontSize: '11px', color: '#e8eef2' }).setOrigin(0.5),
     ]);
     this.input.keyboard!.once('keydown-R', () => this.restartGame());
   }
 
   private onNotify(text: string) {
-    const t = this.add.text(320, 90, text, { fontSize: '12px', color: '#e8eef2',
+    const t = this.add.text(CX, 60, text, { fontSize: '12px', color: '#e8eef2',
       align: 'center' }).setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: t, alpha: 1, duration: 400, yoyo: true, hold: 2000,
       onComplete: () => t.destroy() });
   }
 
   private onDeath() {
-    const t = this.add.text(320, 170, 'YOU DIED', { fontSize: '24px', color: '#e8eef2' })
+    const t = this.add.text(CX, CY - 10, 'YOU DIED', { fontSize: '24px', color: '#e8eef2' })
       .setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: t, alpha: 1, duration: 700, yoyo: true, hold: 900,
       onComplete: () => t.destroy() });

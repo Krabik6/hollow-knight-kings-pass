@@ -15,7 +15,7 @@ import { Charm } from '../entities/Charm';
 import { GeoCacheBug } from '../entities/GeoCacheBug';
 import { CollapsingFloor } from '../entities/CollapsingFloor';
 import { Stalactite } from '../entities/Stalactite';
-import { EVT } from '../config';
+import { CONFIG, EVT } from '../config';
 import { audio } from '../audio/AudioEngine';
 import { spawnDebris } from '../entities/debris';
 
@@ -28,6 +28,8 @@ export class GameScene extends Phaser.Scene {
   shade?: Shade;
   private dying = false;
   private startedAt = 0;
+  private curtain!: Phaser.GameObjects.Rectangle;
+  private bgFar!: Phaser.GameObjects.TileSprite;
   private levelEnded = false;
   private respawnPending = false;
   private pendingCaches: { x: number; y: number }[] = [];
@@ -43,9 +45,14 @@ export class GameScene extends Phaser.Scene {
       this.game.events.off(Phaser.Core.Events.BLUR);
       this.game.events.off(Phaser.Core.Events.FOCUS);
     });
+    // distant cave backdrop: fixed to camera, drifts slower than the world (parallax)
+    this.bgFar = this.add.tileSprite(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2,
+      CONFIG.WIDTH, CONFIG.HEIGHT, 'bg-cave').setScrollFactor(0).setDepth(-30);
+
     this.level = buildLevel(this);
     this.physics.world.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
     this.cameras.main.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
+    this.scatterProps();
 
     const spawn = this.level.objects.find(o => o.type === 'player')!;
     this.player = new Player(this, spawn.x! + 8, spawn.y! + 8);
@@ -170,6 +177,17 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
+    // HK-style presentation: soft vignette on screen edges, and a darkness
+    // gradient over the dead "sky" void right of the spawn corridor
+    this.add.image(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, 'vignette')
+      .setScrollFactor(0).setDepth(999);
+    this.add.image(44 * 16, 0, 'void-fade').setOrigin(0, 0)
+      .setDisplaySize((211 - 44) * 16, 176).setDepth(998);
+    // HK-style curtain: the whole left ascent (cols 0-21) stays pitch black
+    // while falling the starting shaft; fades away once the player enters it
+    this.curtain = this.add.rectangle(0, 0, 22 * 16 + 6, 57 * 16, 0x070b12)
+      .setOrigin(0, 0).setDepth(900);
+
     this.player.safeGroundValidator = (x, y) =>
       this.level.spikes.getTilesWithinWorldXY(x - 16, y - 16, 32, 40)
         .every(t => t.index !== 17);
@@ -217,6 +235,28 @@ export class GameScene extends Phaser.Scene {
 
   private emitHp() { this.game.events.emit(EVT.HP, this.player.hp); }
 
+  /** Deterministic background decoration: ferns/mushrooms/rubble on floors,
+   *  vines/roots under ceilings. Pure visuals — no physics, behind terrain. */
+  private scatterProps() {
+    const t = this.level.terrain;
+    const solid = (x: number, y: number) => t.getTileAt(x, y) !== null;
+    for (let y = 1; y < t.layer.height - 1; y++) {
+      for (let x = 1; x < t.layer.width - 1; x++) {
+        if (solid(x, y) || this.level.spikes.getTileAt(x, y) !== null) continue;
+        const h = (((x * 73856093) ^ (y * 19349663)) >>> 0) % 100;
+        if (solid(x, y + 1) && h < 8) {
+          const frame = [0, 1, 4, 5][h % 4]; // fern, mushrooms, rubble, carved block
+          this.add.image(x * 16 + 8, y * 16 + 16, 'props', frame)
+            .setOrigin(0.5, 1).setDepth(-10).setAlpha(0.95);
+        } else if (solid(x, y - 1) && h >= 93) {
+          const frame = 2 + h % 2; // vine, root
+          this.add.image(x * 16 + 8, y * 16, 'props', frame)
+            .setOrigin(0.5, 0).setDepth(-10).setAlpha(0.95);
+        }
+      }
+    }
+  }
+
   private finishLevel() {
     if (this.levelEnded) return;
     this.levelEnded = true;
@@ -258,6 +298,12 @@ export class GameScene extends Phaser.Scene {
     if (this.physics.world.isPaused || this.levelEnded) return;
     this.player.update(time);
     this.nail.follow();
+    // left-ascent curtain: reveal near it, re-hide when away
+    const curtainTarget = this.player.x < 24 * 16 ? 0 : 1;
+    this.curtain.alpha = Phaser.Math.Linear(this.curtain.alpha, curtainTarget, 0.06);
+    // distant backdrop drifts at a fraction of camera speed (whole pixels only)
+    this.bgFar.tilePositionX = Math.round(this.cameras.main.scrollX * 0.25);
+    this.bgFar.tilePositionY = Math.round(this.cameras.main.scrollY * 0.15);
     if (this.nail.active && this.nail.dir === 'down' && this.spikesUnderNail())
       this.player.pogo();
     if (this.playerTouchingSpikes() && !this.player.deadFlag && !this.respawnPending) {

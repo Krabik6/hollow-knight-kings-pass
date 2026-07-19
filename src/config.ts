@@ -1,6 +1,6 @@
 export const CONFIG = {
-  WIDTH: 640,
-  HEIGHT: 360,
+  WIDTH: 432,   // ~27 tiles visible — HK-like framing, integer pixel scale
+  HEIGHT: 243,  // 16:9, so Scale.FIT fills the browser without letterboxing
   TILE: 16,
   GRAVITY: 760,
   RUN_SPEED: 200,

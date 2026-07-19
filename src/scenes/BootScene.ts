@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CONFIG } from '../config';
 
 const SHEETS: [string, string, number, number][] = [
   ['knight', 'knight.png', 24, 32], ['slash', 'slash.png', 32, 32],
@@ -12,13 +13,14 @@ const SHEETS: [string, string, number, number][] = [
   ['plank-pieces', 'plank-pieces.png', 16, 8],
   ['bug-pieces', 'bug-pieces.png', 16, 8],
   ['gate-cracks', 'gate-cracks.png', 48, 112],
+  ['props', 'props.png', 24, 32],
 ];
 
 export class BootScene extends Phaser.Scene {
   constructor() { super('boot'); }
 
   preload() {
-    const bar = this.add.rectangle(320, 180, 0, 4, 0xe8eef2);
+    const bar = this.add.rectangle(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2, 0, 4, 0xe8eef2);
     this.load.on('progress', (p: number) => bar.setSize(200 * p, 4));
     this.load.setPath('sprites/');
     for (const [key, file, w, h] of SHEETS)
@@ -33,12 +35,34 @@ export class BootScene extends Phaser.Scene {
     this.load.image('geocache-bug', 'geocache-bug.png');
     this.load.image('wall-gate', 'wall-gate.png');
     this.load.image('exit-arch', 'exit-arch.png');
+    this.load.image('bg-cave', 'bg-cave.png');
     this.load.setPath('');
     this.load.tilemapTiledJSON('kings-pass', 'tilemaps/kings-pass.json');
   }
 
   create() {
+    this.makeGradients();
     this.scene.start('game');
     this.scene.launch('ui'); // parallel HUD scene, survives game restarts
+  }
+
+  /** Smooth runtime gradients (canvas textures — PIL pngs would band). */
+  private makeGradients() {
+    const w = CONFIG.WIDTH, h = CONFIG.HEIGHT;
+    const v = this.textures.createCanvas('vignette', w, h)!;
+    const vg = v.context.createRadialGradient(w / 2, h / 2, h * 0.42, w / 2, h / 2, h * 1.1);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(5,8,14,0.5)');
+    v.context.fillStyle = vg;
+    v.context.fillRect(0, 0, w, h);
+    v.refresh();
+
+    const f = this.textures.createCanvas('void-fade', 8, 176)!;
+    const fg = f.context.createLinearGradient(0, 0, 0, 176);
+    fg.addColorStop(0, 'rgba(0,0,0,0.9)');
+    fg.addColorStop(1, 'rgba(0,0,0,0)');
+    f.context.fillStyle = fg;
+    f.context.fillRect(0, 0, 8, 176);
+    f.refresh();
   }
 }

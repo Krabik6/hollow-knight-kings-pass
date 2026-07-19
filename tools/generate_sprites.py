@@ -118,30 +118,41 @@ def breakable_frame(cracked):
         d.line([8, 10, 16, 24], fill=PAL["rock_lo"], width=1)
     return img
 
+# HK-style silhouette terrain: near-black fill, lit rim only on air-facing edges
+SIL = (11, 15, 23, 255)
+SIL_DARK = (7, 10, 16, 255)
+RIM_LIT = (66, 82, 106, 255)   # top edges catch the light
+RIM_MID = (36, 46, 64, 255)
+RIM_DIM = (24, 32, 46, 255)
+
 def tile(mask=None, kind="terrain"):
     img, d = frame(16, 16)
     if kind == "terrain":
-        d.rectangle([0, 0, 15, 15], fill=PAL["rock"])
-        if not mask & 1: d.rectangle([0, 0, 15, 1], fill=PAL["rock_hi"])
-        if not mask & 2: d.rectangle([14, 0, 15, 15], fill=PAL["rock_lo"])
-        if not mask & 4: d.rectangle([0, 14, 15, 15], fill=PAL["rock_lo"])
-        if not mask & 8: d.rectangle([0, 0, 1, 15], fill=PAL["rock_hi"])
-        d.point([(3, 5), (9, 11), (12, 3)], fill=PAL["rock_hi"])
+        d.rectangle([0, 0, 15, 15], fill=SIL)
+        d.point([(4, 6), (11, 12), (13, 4), (2, 13)], fill=SIL_DARK)  # faint grain
+        if not mask & 1:  # air above: bright rim + soft falloff
+            d.rectangle([0, 0, 15, 0], fill=RIM_LIT)
+            d.rectangle([0, 1, 15, 1], fill=RIM_MID)
+        if not mask & 2: d.rectangle([15, 0, 15, 15], fill=RIM_MID)
+        if not mask & 4: d.rectangle([0, 15, 15, 15], fill=RIM_DIM)
+        if not mask & 8: d.rectangle([0, 0, 0, 15], fill=RIM_MID)
     elif kind == "spike":
         for i in range(4):
             d.polygon([(i * 4, 15), (i * 4 + 2, 6), (i * 4 + 4, 15)], fill=PAL["spike"])
     elif kind == "deco":
-        d.point([(4, 4), (10, 9), (13, 2), (2, 12)], fill=PAL["rock_hi"])
+        pass  # unused slots stay empty
     return img
 
 def collapse_tile():
     img, d = frame(16, 16)
-    d.rectangle([0, 0, 15, 15], fill=PAL["rock"])
-    d.rectangle([0, 0, 15, 1], fill=PAL["rock_hi"])
-    d.line([4, 2, 7, 8], fill=PAL["rock_lo"], width=1)
-    d.line([7, 8, 5, 14], fill=PAL["rock_lo"], width=1)
-    d.line([11, 3, 9, 9], fill=PAL["rock_lo"], width=1)
-    d.line([9, 9, 12, 15], fill=PAL["rock_lo"], width=1)
+    d.rectangle([0, 0, 15, 15], fill=SIL)
+    d.rectangle([0, 0, 15, 0], fill=RIM_LIT)
+    d.rectangle([0, 1, 15, 1], fill=RIM_MID)
+    crack = (34, 44, 62, 255)
+    d.line([4, 2, 7, 8], fill=crack, width=1)
+    d.line([7, 8, 5, 14], fill=crack, width=1)
+    d.line([11, 3, 9, 9], fill=crack, width=1)
+    d.line([9, 9, 12, 15], fill=crack, width=1)
     return img
 
 def stalactite_pieces():
@@ -358,6 +369,78 @@ def bug_pieces():
     frames.append(img)
     return frames
 
+def bg_cave():
+    """Seamless distant-cave backdrop: lighter than terrain, soft rock shapes."""
+    import random
+    rng = random.Random(7)
+    size = 160
+    base = (20, 27, 40, 255)
+    soft_hi = (25, 33, 48, 255)
+    soft_lo = (15, 21, 32, 255)
+    img = Image.new("RGBA", (size, size), base)
+    d = ImageDraw.Draw(img)
+    def blob(cx, cy, rx, ry, col):
+        # draw wrapped so the texture tiles seamlessly
+        for ox in (-size, 0, size):
+            for oy in (-size, 0, size):
+                d.ellipse([cx + ox - rx, cy + oy - ry, cx + ox + rx, cy + oy + ry], fill=col)
+    for _ in range(10):
+        blob(rng.randrange(size), rng.randrange(size),
+             rng.randrange(18, 45), rng.randrange(12, 30), soft_lo)
+    for _ in range(8):
+        blob(rng.randrange(size), rng.randrange(size),
+             rng.randrange(10, 30), rng.randrange(8, 20), soft_hi)
+    # faint vertical striations, wrapped
+    for _ in range(14):
+        x = rng.randrange(size); h = rng.randrange(20, 60); y = rng.randrange(size)
+        for oy in (-size, 0, size):
+            d.line([x, y + oy, x, y + oy + h], fill=soft_lo, width=1)
+    return img
+
+def prop_frames():
+    """Six 24x32 background props: fern, mushrooms, vine, root, rubble, carved block.
+    Floor props sit on the frame bottom, ceiling props hang from the frame top."""
+    stem = (74, 92, 122, 255)
+    leaf = (60, 78, 108, 255)
+    glow = (120, 136, 168, 255)
+    stone = (36, 47, 66, 255)
+    stone_hi = (52, 66, 90, 255)
+    frames = []
+    img, d = frame(24, 32)   # 0 fern (floor)
+    for dx, tip in ((-6, 14), (-2, 8), (2, 9), (6, 15)):
+        d.line([12, 31, 12 + dx, tip], fill=stem, width=1)
+        d.line([12 + dx, tip, 12 + dx * 2 // 3, tip + 4], fill=leaf, width=1)
+    frames.append(img)
+    img, d = frame(24, 32)   # 1 mushrooms (floor)
+    for cx, cy, r in ((7, 26, 4), (14, 24, 5), (19, 28, 3)):
+        d.line([cx, 31, cx, cy], fill=stem, width=1)
+        d.chord([cx - r, cy - 3, cx + r, cy + 4], 180, 360, fill=leaf)
+        d.point([(cx - 1, cy - 1), (cx + 1, cy - 2)], fill=glow)
+    frames.append(img)
+    img, d = frame(24, 32)   # 2 vine (ceiling)
+    d.arc([2, -18, 22, 22], 40, 140, fill=stem, width=1)
+    for t, (lx, ly) in enumerate(((5, 14), (9, 19), (14, 20), (19, 15))):
+        d.line([lx, ly, lx - 2, ly + 4 + t % 2], fill=leaf, width=1)
+    frames.append(img)
+    img, d = frame(24, 32)   # 3 root (ceiling)
+    d.line([6, 0, 9, 12], fill=stem, width=2)
+    d.line([9, 12, 7, 22], fill=stem, width=1)
+    d.line([16, 0, 15, 9], fill=stem, width=2)
+    d.line([15, 9, 18, 16], fill=stem, width=1)
+    frames.append(img)
+    img, d = frame(24, 32)   # 4 rubble (floor)
+    d.polygon([(3, 31), (7, 25), (12, 28), (10, 31)], fill=stone)
+    d.polygon([(11, 31), (15, 24), (21, 29), (19, 31)], fill=stone_hi)
+    d.polygon([(14, 26), (16, 22), (19, 25)], fill=stone)
+    frames.append(img)
+    img, d = frame(24, 32)   # 5 carved block (floor)
+    d.rectangle([5, 18, 19, 31], fill=stone)
+    d.rectangle([5, 18, 19, 19], fill=stone_hi)
+    d.line([9, 22, 9, 28], fill=stone_hi, width=1)
+    d.line([13, 22, 15, 28], fill=stone_hi, width=1)
+    frames.append(img)
+    return frames
+
 def exit_arch():
     """Glowing carved doorway marking the end of the level."""
     img, d = frame(40, 56)
@@ -421,6 +504,8 @@ def main():
     wall_gate_tile().save(f"{OUT}/wall-gate.png")
     sheet(gate_crack_frames()).save(f"{OUT}/gate-cracks.png")
     exit_arch().save(f"{OUT}/exit-arch.png")
+    bg_cave().save(f"{OUT}/bg-cave.png")
+    sheet(prop_frames()).save(f"{OUT}/props.png")
     print("sprites written to", OUT)
 
 if __name__ == "__main__":
