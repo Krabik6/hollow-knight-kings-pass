@@ -38,6 +38,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('wall-gate', 'wall-gate.png');
     this.load.image('exit-arch', 'exit-arch.png');
     this.load.image('bg-cave', 'bg-cave.png');
+    this.load.image('bg-near', 'bg-near.png');
+    this.load.image('mote', 'mote.png');
+    this.load.image('droplet', 'droplet.png');
     this.load.setPath('');
     this.load.tilemapTiledJSON('kings-pass', 'tilemaps/kings-pass.json');
   }
@@ -58,6 +61,24 @@ export class BootScene extends Phaser.Scene {
     v.context.fillStyle = vg;
     v.context.fillRect(0, 0, w, h);
     v.refresh();
+
+    // soft light shaft: bright at the top, fading out downward, feathered sides
+    const b = this.textures.createCanvas('light-beam', 64, 220)!;
+    const bg = b.context.createLinearGradient(0, 0, 0, 220);
+    bg.addColorStop(0, 'rgba(200,220,255,0.32)');
+    bg.addColorStop(1, 'rgba(200,220,255,0)');
+    b.context.fillStyle = bg;
+    b.context.fillRect(0, 0, 64, 220);
+    const side = b.context.createLinearGradient(0, 0, 64, 0);
+    side.addColorStop(0, 'rgba(13,20,32,1)');
+    side.addColorStop(0.25, 'rgba(13,20,32,0)');
+    side.addColorStop(0.75, 'rgba(13,20,32,0)');
+    side.addColorStop(1, 'rgba(13,20,32,1)');
+    b.context.globalCompositeOperation = 'destination-out';
+    b.context.fillStyle = side;
+    b.context.fillRect(0, 0, 64, 220);
+    b.context.globalCompositeOperation = 'source-over';
+    b.refresh();
 
     const f = this.textures.createCanvas('void-fade', 8, 176)!;
     const fg = f.context.createLinearGradient(0, 0, 0, 176);

@@ -1,4 +1,5 @@
 """Deterministic pixel-art spritesheet generator. Output: ../assets/sprites/*.png"""
+import math
 import os
 from PIL import Image, ImageDraw
 
@@ -20,29 +21,71 @@ def sheet(frames):
         s.paste(f, (i * w, 0))
     return s
 
+def grid_sheet(rows):
+    """Stack several equal-length frame rows into one tileset image."""
+    w, h = rows[0][0].size
+    cols = max(len(r) for r in rows)
+    s = Image.new("RGBA", (w * cols, h * len(rows)), (0, 0, 0, 0))
+    for ry, row in enumerate(rows):
+        for cx, f in enumerate(row):
+            s.paste(f, (cx * w, ry * h))
+    return s
+
 def frame(w, h):
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     return img, ImageDraw.Draw(img)
 
-def knight_frame(pose, t):
+def knight_frame(pose, t, blink=False):
     """pose: idle|run|jump|fall|hurt|death, t: 0..1 phase"""
     img, d = frame(24, 32)
-    bob = round(t * 2) % 2 if pose in ("idle", "run") else 0
-    y0 = 6 + bob
-    if pose == "death":
-        y0 = 6 + int(t * 10)  # sink down
-    d.polygon([(12, y0 + 8), (5, 30), (19, 30)], fill=PAL["cloak"])
-    d.polygon([(12, y0 + 8), (5, 30), (10, 30)], fill=PAL["cloak_dark"])
+    y0 = 6
+    sway = 0          # cloak-bottom lateral drift
+    flare = 0         # cloak-bottom extra width
+    if pose == "idle":
+        y0 = 6 + round(math.sin(t * 2 * math.pi))          # slow breath
+        sway = round(math.sin(t * 2 * math.pi + 1.2))
+    elif pose == "run":
+        y0 = 6 + round(abs(math.sin(t * 2 * math.pi)) * 1.6)   # gallop bob
+        flare = round(1.5 + math.sin(t * 4 * math.pi) * 1.5)   # cloak billows
+    elif pose == "jump":
+        y0 = 5
+        flare = -2 + round(t * 2)   # tucked in on the way up
+    elif pose == "fall":
+        y0 = 7
+        flare = 2 + round(t * 2)    # cloak streams upward
+    elif pose == "death":
+        y0 = 6 + int(t * 14)        # sink into the ground
+
+    # cloak
+    bot = 30
+    d.polygon([(12, y0 + 8), (5 - flare + sway, bot), (19 + flare + sway, bot)],
+              fill=PAL["cloak"])
+    d.polygon([(12, y0 + 8), (5 - flare + sway, bot), (10 + sway, bot)],
+              fill=PAL["cloak_dark"])
+    if pose == "fall":
+        # loose hem lifting in the airstream
+        lift = 3 + round(t * 2)
+        d.polygon([(5 - flare, bot), (3 - flare, bot - lift), (8, bot - 1)],
+                  fill=PAL["cloak_dark"])
+        d.polygon([(19 + flare, bot), (21 + flare, bot - lift), (16, bot - 1)],
+                  fill=PAL["cloak_dark"])
     if pose == "run":
-        spread = 2 + round(t * 2) % 3
-        d.polygon([(12, y0 + 10), (5 - spread, 30), (12, 30)], fill=PAL["cloak_dark"])
+        spread = 2 + round(t * 4) % 3
+        d.polygon([(12, y0 + 10), (5 - spread, bot), (12, bot)], fill=PAL["cloak_dark"])
+
+    # head + horns
     head_c = PAL["mask_shade"] if pose == "hurt" else PAL["mask"]
     d.ellipse([4, y0, 20, y0 + 13], fill=head_c)
     d.polygon([(6, y0 + 3), (2, y0 - 5), (8, y0 + 1)], fill=head_c)
     d.polygon([(18, y0 + 3), (22, y0 - 5), (16, y0 + 1)], fill=head_c)
+
+    # eyes
     if pose == "death":
         d.line([7, y0 + 7, 10, y0 + 7], fill=PAL["eye"])
         d.line([14, y0 + 7, 17, y0 + 7], fill=PAL["eye"])
+    elif blink:
+        d.line([7, y0 + 8, 10, y0 + 8], fill=PAL["eye"])
+        d.line([14, y0 + 8, 17, y0 + 8], fill=PAL["eye"])
     else:
         d.ellipse([7, y0 + 5, 10, y0 + 10], fill=PAL["eye"])
         d.ellipse([14, y0 + 5, 17, y0 + 10], fill=PAL["eye"])
@@ -60,25 +103,48 @@ def slash_frame(direction, t):
     return img
 
 def crawlid_frame(t):
+    """HK Crawlid: spiked navy head-shell in front (left), pale ribbed
+    abdomen dragging behind, stubby legs. Art faces LEFT; code flips for right."""
     img, d = frame(24, 16)
-    step = round(t * 2) % 2
-    d.ellipse([2, 3, 22, 13], fill=PAL["cloak"])
-    d.ellipse([14, 2, 23, 11], fill=PAL["mask_shade"])
-    d.ellipse([17, 4, 20, 8], fill=PAL["orange"])
+    bob = round(abs(math.sin(t * 2 * math.pi)))
+    shell = PAL["cloak"]
+    shell_hi = (52, 64, 86, 255)
+    rib = (150, 163, 182, 255)
+    rib_lo = (104, 118, 140, 255)
+    # abdomen: overlapping rib plates, tapering to the tail
+    for i, (rx, rh) in enumerate(((9, 10), (13, 9), (17, 7), (20, 5))):
+        y0 = 13 - rh - (bob if i % 2 == 0 else 0)
+        d.rectangle([rx, y0, rx + 3, 13], fill=rib if i % 2 == 0 else rib_lo)
+        d.line([rx, y0, rx + 3, y0], fill=rib_lo)          # plate top edge
+        d.line([rx, y0, rx, 13], fill=rib_lo)              # plate seam
+    # armored head dome with spikes along the crest
+    hy = 1 - bob
+    d.ellipse([0, hy + 2, 13, 15], fill=shell)
+    d.ellipse([2, hy + 4, 10, 12], fill=shell_hi)
+    d.polygon([(1, hy + 5), (0, hy + 1), (4, hy + 4)], fill=shell)
+    d.polygon([(5, hy + 3), (5, hy - 2), (8, hy + 2)], fill=shell)
+    d.polygon([(9, hy + 3), (11, hy - 1), (12, hy + 4)], fill=shell)
+    d.line([2, hy + 8, 4, hy + 8], fill=(200, 210, 224, 255))  # pale eye slit
+    # legs: each on its own phase
     for i in range(3):
-        x = 4 + i * 5 + step
-        d.line([x, 12, x - 1, 15], fill=PAL["cloak_dark"], width=1)
+        ph = math.sin((t + i / 3) * 2 * math.pi)
+        x = 5 + i * 5 + round(ph * 1.5)
+        d.line([x, 13, x - 1 - round(ph), 15], fill=PAL["cloak_dark"], width=1)
     return img
 
 def vengefly_frame(t):
     img, d = frame(24, 24)
-    flap = round(t * 2) % 2
-    wy = 2 if flap else 6
-    d.polygon([(6, 10), (1, wy), (10, 8)], fill=PAL["mask_shade"])
-    d.polygon([(18, 10), (23, wy), (14, 8)], fill=PAL["mask_shade"])
-    d.ellipse([6, 7, 18, 19], fill=PAL["cloak"])
-    d.ellipse([9, 10, 15, 16], fill=PAL["orange"])
-    d.ellipse([11, 12, 13, 14], fill=PAL["eye"])
+    # full wing stroke: high, level, deep, and back
+    wy = [0, 3, 7, 9, 7, 3][round(t * 6) % 6]
+    bob = round(math.sin(t * 2 * math.pi))
+    d.polygon([(6, 10 + bob), (1, wy + bob), (10, 8 + bob)], fill=PAL["mask_shade"])
+    d.polygon([(18, 10 + bob), (23, wy + bob), (14, 8 + bob)], fill=PAL["mask_shade"])
+    d.ellipse([6, 7 + bob, 18, 19 + bob], fill=PAL["cloak"])
+    d.ellipse([9, 10 + bob, 15, 16 + bob], fill=PAL["orange"])
+    d.ellipse([11, 12 + bob, 13, 14 + bob], fill=PAL["eye"])
+    # dangling little legs
+    d.line([10, 19 + bob, 9, 22 + bob], fill=PAL["cloak_dark"], width=1)
+    d.line([14, 19 + bob, 15, 22 + bob], fill=PAL["cloak_dark"], width=1)
     return img
 
 def shade_frame(t):
@@ -125,14 +191,33 @@ RIM_LIT = (66, 82, 106, 255)   # top edges catch the light
 RIM_MID = (36, 46, 64, 255)
 RIM_DIM = (24, 32, 46, 255)
 
-def tile(mask=None, kind="terrain"):
+# per-variant looks: grain spots, rim notches (1px dips), rim bumps (1px lifts)
+TILE_VARIANTS = [
+    {"grain": [(4, 6), (11, 12), (13, 4), (2, 13)], "notches": [], "bumps": [],
+     "fleck": None},
+    {"grain": [(7, 3), (3, 9), (12, 8), (9, 14), (14, 12)], "notches": [5, 11],
+     "bumps": [], "fleck": None},
+    {"grain": [(2, 4), (13, 6), (6, 11)], "notches": [], "bumps": [3, 12],
+     "fleck": (9, 8)},
+]
+
+def tile(mask=None, kind="terrain", variant=0):
     img, d = frame(16, 16)
     if kind == "terrain":
+        v = TILE_VARIANTS[variant]
         d.rectangle([0, 0, 15, 15], fill=SIL)
-        d.point([(4, 6), (11, 12), (13, 4), (2, 13)], fill=SIL_DARK)  # faint grain
-        if not mask & 1:  # air above: bright rim + soft falloff
+        d.point(v["grain"], fill=SIL_DARK)
+        if v["fleck"]:  # a lighter mineral pocket deep in the rock
+            fx, fy = v["fleck"]
+            d.point([(fx, fy), (fx + 1, fy), (fx, fy + 1)], fill=(20, 27, 40, 255))
+        if not mask & 1:  # air above: bright rim + soft falloff, ragged per variant
             d.rectangle([0, 0, 15, 0], fill=RIM_LIT)
             d.rectangle([0, 1, 15, 1], fill=RIM_MID)
+            for nx in v["notches"]:   # rim dips 1px — chipped edge
+                d.point([(nx, 0)], fill=SIL)
+                d.point([(nx, 1)], fill=RIM_LIT)
+            for bx in v["bumps"]:     # rim pokes 1px of lit rock into the dark
+                d.point([(bx, 2)], fill=RIM_MID)
         if not mask & 2: d.rectangle([15, 0, 15, 15], fill=RIM_MID)
         if not mask & 4: d.rectangle([0, 15, 15, 15], fill=RIM_DIM)
         if not mask & 8: d.rectangle([0, 0, 0, 15], fill=RIM_MID)
@@ -370,31 +455,111 @@ def bug_pieces():
     return frames
 
 def bg_cave():
-    """Seamless distant-cave backdrop: lighter than terrain, soft rock shapes."""
+    """Seamless distant wall of a burrowed, sedimentary cave: rock strata,
+    old bug tunnels (dark round mouths), a fossil curl, hairline cracks."""
     import random
-    rng = random.Random(7)
+    rng = random.Random(11)
     size = 160
     base = (20, 27, 40, 255)
-    soft_hi = (25, 33, 48, 255)
-    soft_lo = (15, 21, 32, 255)
+    strata_lo = (16, 22, 34, 255)
+    strata_hi = (24, 32, 46, 255)
+    hole = (11, 15, 24, 255)
+    hole_rim = (27, 36, 52, 255)
     img = Image.new("RGBA", (size, size), base)
     d = ImageDraw.Draw(img)
-    def blob(cx, cy, rx, ry, col):
-        # draw wrapped so the texture tiles seamlessly
+    # wavy sediment strata (function of x with whole periods -> wraps)
+    for band, y0 in enumerate(range(6, size, 26)):
+        col = strata_lo if band % 2 == 0 else strata_hi
+        ph = rng.random() * 6.28
+        for x in range(size):
+            y = y0 + round(math.sin(x / size * 2 * math.pi * 2 + ph) * 3)
+            d.point([(x, y % size), (x, (y + 1) % size)], fill=col)
+    # collapsed bug tunnels: dark mouths with a lit upper rim
+    for _ in range(5):
+        cx, cy = rng.randrange(size), rng.randrange(size)
+        rx, ry = rng.randrange(7, 13), rng.randrange(5, 9)
         for ox in (-size, 0, size):
             for oy in (-size, 0, size):
-                d.ellipse([cx + ox - rx, cy + oy - ry, cx + ox + rx, cy + oy + ry], fill=col)
-    for _ in range(10):
-        blob(rng.randrange(size), rng.randrange(size),
-             rng.randrange(18, 45), rng.randrange(12, 30), soft_lo)
-    for _ in range(8):
-        blob(rng.randrange(size), rng.randrange(size),
-             rng.randrange(10, 30), rng.randrange(8, 20), soft_hi)
-    # faint vertical striations, wrapped
-    for _ in range(14):
-        x = rng.randrange(size); h = rng.randrange(20, 60); y = rng.randrange(size)
-        for oy in (-size, 0, size):
-            d.line([x, y + oy, x, y + oy + h], fill=soft_lo, width=1)
+                d.ellipse([cx + ox - rx, cy + oy - ry, cx + ox + rx, cy + oy + ry], fill=hole)
+                d.arc([cx + ox - rx, cy + oy - ry, cx + ox + rx, cy + oy + ry],
+                      200, 320, fill=hole_rim, width=1)
+    # a fossilised shell curl
+    cx, cy = 118, 44
+    for r, a0 in ((12, 0), (8, 60), (4, 120)):
+        for ox in (-size, 0, size):
+            for oy in (-size, 0, size):
+                d.arc([cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r],
+                      a0, a0 + 240, fill=strata_hi, width=1)
+    # hairline cracks
+    for _ in range(6):
+        x, y = rng.randrange(size), rng.randrange(size)
+        for _seg in range(3):
+            nx, ny = x + rng.randrange(-10, 11), y + rng.randrange(4, 14)
+            for ox in (-size, 0, size):
+                for oy in (-size, 0, size):
+                    d.line([x + ox, y + oy, nx + ox, ny + oy], fill=strata_lo, width=1)
+            x, y = nx, ny
+    return img
+
+def bg_near():
+    """Mid-distance silhouettes: eroded rock columns, round tunnel mouths and
+    a dried husk — the old dug-out world between backdrop and terrain."""
+    import random
+    rng = random.Random(21)
+    size = 224
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    pillar = (16, 22, 34, 242)
+    pillar_hi = (21, 28, 42, 242)
+    dark = (10, 14, 22, 242)
+    # full-height eroded columns: width breathes along y with whole sine
+    # periods, so the texture tiles vertically without a seam
+    # eroded columns: left and right edges wander independently (two sine
+    # octaves each, whole periods -> seamless), and the whole column leans
+    for cx0, w0 in ((34, 12), (112, 17), (186, 10)):
+        pl1, pl2 = rng.random() * 6.28, rng.random() * 6.28
+        pr1, pr2 = rng.random() * 6.28, rng.random() * 6.28
+        pdrift = rng.random() * 6.28
+        al1, al2 = rng.uniform(4, 8), rng.uniform(2, 4)
+        ar1, ar2 = rng.uniform(4, 8), rng.uniform(2, 4)
+        drift = rng.uniform(5, 11)
+        for y in range(size):
+            u = y / size * 2 * math.pi
+            cx = cx0 + math.sin(u + pdrift) * drift
+            wl = w0 + math.sin(u * 2 + pl1) * al1 + math.sin(u * 5 + pl2) * al2
+            wr = w0 + math.sin(u * 3 + pr1) * ar1 + math.sin(u * 4 + pr2) * ar2
+            for ox in (-size, 0, size):
+                d.line([cx + ox - wl, y, cx + ox + wr, y], fill=pillar)
+                d.line([cx + ox - wl, y, cx + ox - wl + 2, y], fill=pillar_hi)
+    # round tunnel mouths bored through the columns
+    for cx, cy, r in ((112, 66, 15), (34, 158, 11), (186, 38, 11)):
+        for ox in (-size, 0, size):
+            for oy in (-size, 0, size):
+                d.ellipse([cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r], fill=dark)
+                d.arc([cx + ox - r, cy + oy - r, cx + ox + r, cy + oy + r],
+                      200, 340, fill=pillar_hi, width=2)
+    # husk of some long-dead thing slumped between the columns
+    hx, hy = 150, 190
+    for ox in (-size, 0, size):
+        d.chord([hx + ox - 16, hy - 10, hx + ox + 16, hy + 12], 180, 360, fill=pillar)
+        for sx in (-10, -4, 2, 8):
+            d.line([hx + ox + sx, hy - 5, hx + ox + sx, hy + 2], fill=dark, width=1)
+        d.polygon([(hx + ox - 14, hy - 5), (hx + ox - 19, hy - 14), (hx + ox - 10, hy - 7)],
+                  fill=pillar)
+    return img
+
+def mote_sprite():
+    """Tiny drifting dust speck."""
+    img, d = frame(3, 3)
+    d.point([(1, 1)], fill=(168, 184, 210, 230))
+    d.point([(0, 1), (2, 1), (1, 0), (1, 2)], fill=(140, 156, 184, 90))
+    return img
+
+def droplet_sprite():
+    """Falling water drop."""
+    img, d = frame(3, 5)
+    d.line([1, 0, 1, 3], fill=(130, 168, 205, 210))
+    d.point([(1, 4)], fill=(190, 215, 240, 240))
     return img
 
 def prop_frames():
@@ -472,22 +637,27 @@ def mask_frame(full):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    knight = ([knight_frame("idle", i / 4) for i in range(4)] +
-              [knight_frame("run", i / 6) for i in range(6)] +
-              [knight_frame("jump", 0), knight_frame("fall", 0)] +
+    # frame layout: idle 0-5, run 6-13, jump 14-15, fall 16-17, hurt 18-19, death 20-25
+    knight = ([knight_frame("idle", i / 6, blink=(i == 4)) for i in range(6)] +
+              [knight_frame("run", i / 8) for i in range(8)] +
+              [knight_frame("jump", i / 2) for i in range(2)] +
+              [knight_frame("fall", i / 2) for i in range(2)] +
               [knight_frame("hurt", i / 2) for i in range(2)] +
-              [knight_frame("death", i / 4) for i in range(4)])
+              [knight_frame("death", i / 6) for i in range(6)])
     sheet(knight).save(f"{OUT}/knight.png")
     sheet([slash_frame(d, t) for d in ("side", "up", "down") for t in (0, 1)]).save(f"{OUT}/slash.png")
-    sheet([crawlid_frame(i / 4) for i in range(4)]).save(f"{OUT}/crawlid.png")
-    sheet([vengefly_frame(i / 4) for i in range(4)]).save(f"{OUT}/vengefly.png")
+    sheet([crawlid_frame(i / 6) for i in range(6)]).save(f"{OUT}/crawlid.png")
+    sheet([vengefly_frame(i / 6) for i in range(6)]).save(f"{OUT}/vengefly.png")
     sheet([shade_frame(i / 4) for i in range(4)]).save(f"{OUT}/shade.png")
     sheet([geo_frame(i / 4) for i in range(4)]).save(f"{OUT}/geo.png")
     charm_frame().save(f"{OUT}/charm.png")
     sheet([breakable_frame(False), breakable_frame(True)]).save(f"{OUT}/breakable.png")
-    tiles = [tile(m, "terrain") for m in range(16)] + [tile(kind="spike")] + \
-            [tile(kind="deco") for _ in range(3)]
-    sheet(tiles).save(f"{OUT}/cave-tiles.png")
+    # 3 variant rows x 20 columns: terrain 0-15, spike 16, 3 empty; gid = 1+mask+row*20
+    rows = []
+    for v in range(3):
+        rows.append([tile(m, "terrain", v) for m in range(16)] + [tile(kind="spike")] +
+                    [tile(kind="deco") for _ in range(3)])
+    grid_sheet(rows).save(f"{OUT}/cave-tiles.png")
     sheet([mask_frame(True), mask_frame(False)]).save(f"{OUT}/masks.png")
     collapse_tile().save(f"{OUT}/collapse.png")
     stalactite_sprite().save(f"{OUT}/stalactite.png")
@@ -505,6 +675,9 @@ def main():
     sheet(gate_crack_frames()).save(f"{OUT}/gate-cracks.png")
     exit_arch().save(f"{OUT}/exit-arch.png")
     bg_cave().save(f"{OUT}/bg-cave.png")
+    bg_near().save(f"{OUT}/bg-near.png")
+    mote_sprite().save(f"{OUT}/mote.png")
+    droplet_sprite().save(f"{OUT}/droplet.png")
     sheet(prop_frames()).save(f"{OUT}/props.png")
     print("sprites written to", OUT)
 

@@ -23,13 +23,19 @@ def _mask(grid, x, y):
     return (solid(x, y - 1) | solid(x + 1, y) << 1 |
             solid(x, y + 1) << 2 | solid(x - 1, y) << 3)
 
+VARIANTS = 3  # cave-tiles.png rows; variant v of mask m has gid 1 + m + v*20
+
 def build_map(grid):
     h, w = len(grid), len(grid[0])
     terrain, spikes, objects = [], [], []
     for y in range(h):
         for x in range(w):
             ch = grid[y][x]
-            terrain.append(1 + _mask(grid, x, y) if ch == "#" else 0)
+            if ch == "#":
+                v = ((x * 73856093) ^ (y * 19349663)) % VARIANTS
+                terrain.append(1 + _mask(grid, x, y) + v * 20)
+            else:
+                terrain.append(0)
             spikes.append(SPIKE_GID if ch == "^" else 0)
             if ch in OBJECT_TYPES:
                 objects.append({
@@ -53,8 +59,8 @@ def build_map(grid):
         ],
         "tilesets": [{
             "firstgid": 1, "name": "cave", "image": "../sprites/cave-tiles.png",
-            "imagewidth": TILE * 20, "imageheight": TILE, "columns": 20,
-            "tilecount": 20, "tilewidth": TILE, "tileheight": TILE,
+            "imagewidth": TILE * 20, "imageheight": TILE * VARIANTS, "columns": 20,
+            "tilecount": 20 * VARIANTS, "tilewidth": TILE, "tileheight": TILE,
             "margin": 0, "spacing": 0,
         }],
     }

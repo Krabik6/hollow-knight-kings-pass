@@ -77,12 +77,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private createAnims() {
     const a = this.scene.anims;
     if (a.exists('knight-idle')) return;
-    a.create({ key: 'knight-idle', frames: a.generateFrameNumbers('knight', { start: 0, end: 3 }), frameRate: 6, repeat: -1 });
-    a.create({ key: 'knight-run', frames: a.generateFrameNumbers('knight', { start: 4, end: 9 }), frameRate: 12, repeat: -1 });
-    a.create({ key: 'knight-jump', frames: [{ key: 'knight', frame: 10 }], frameRate: 1 });
-    a.create({ key: 'knight-fall', frames: [{ key: 'knight', frame: 11 }], frameRate: 1 });
-    a.create({ key: 'knight-hurt', frames: a.generateFrameNumbers('knight', { start: 12, end: 13 }), frameRate: 8 });
-    a.create({ key: 'knight-death', frames: a.generateFrameNumbers('knight', { start: 14, end: 17 }), frameRate: 6 });
+    a.create({ key: 'knight-idle', frames: a.generateFrameNumbers('knight', { start: 0, end: 5 }), frameRate: 5, repeat: -1 });
+    a.create({ key: 'knight-run', frames: a.generateFrameNumbers('knight', { start: 6, end: 13 }), frameRate: 14, repeat: -1 });
+    a.create({ key: 'knight-jump', frames: a.generateFrameNumbers('knight', { start: 14, end: 15 }), frameRate: 8 });
+    a.create({ key: 'knight-fall', frames: a.generateFrameNumbers('knight', { start: 16, end: 17 }), frameRate: 6, repeat: -1 });
+    a.create({ key: 'knight-hurt', frames: a.generateFrameNumbers('knight', { start: 18, end: 19 }), frameRate: 8 });
+    a.create({ key: 'knight-death', frames: a.generateFrameNumbers('knight', { start: 20, end: 25 }), frameRate: 7 });
   }
 
   protected readInput() {

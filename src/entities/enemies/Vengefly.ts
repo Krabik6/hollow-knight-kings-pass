@@ -14,8 +14,8 @@ export class Vengefly extends Enemy {
     this.setBodySize(18, 16).setOffset(3, 4);
     if (!scene.anims.exists('vengefly-fly'))
       scene.anims.create({ key: 'vengefly-fly',
-        frames: scene.anims.generateFrameNumbers('vengefly', { start: 0, end: 3 }),
-        frameRate: 10, repeat: -1 });
+        frames: scene.anims.generateFrameNumbers('vengefly', { start: 0, end: 5 }),
+        frameRate: 12, repeat: -1 });
     this.play('vengefly-fly');
   }
 

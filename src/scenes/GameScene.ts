@@ -30,7 +30,9 @@ export class GameScene extends Phaser.Scene {
   private startedAt = 0;
   private curtain!: Phaser.GameObjects.Rectangle;
   private bgFar!: Phaser.GameObjects.TileSprite;
+  private bgNear!: Phaser.GameObjects.TileSprite;
   private vignette!: Phaser.GameObjects.Image;
+  private drips: { x: number; top: number; floor: number }[] = [];
   private levelEnded = false;
   private respawnPending = false;
   private pendingCaches: { x: number; y: number }[] = [];
@@ -51,11 +53,15 @@ export class GameScene extends Phaser.Scene {
     // tilePosition for parallax
     this.bgFar = this.add.tileSprite(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2,
       CONFIG.WIDTH, CONFIG.HEIGHT, 'bg-cave').setDepth(-30);
+    // mid-distance silhouettes: pillars drifting faster than the far wall
+    this.bgNear = this.add.tileSprite(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2,
+      CONFIG.WIDTH, CONFIG.HEIGHT, 'bg-near').setDepth(-24);
 
     this.level = buildLevel(this);
     this.physics.world.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
     this.cameras.main.setBounds(0, 0, this.level.widthPx, this.level.heightPx);
     this.scatterProps();
+    this.setupAtmosphere();
 
     const spawn = this.level.objects.find(o => o.type === 'player')!;
     this.player = new Player(this, spawn.x! + 8, spawn.y! + 8);
@@ -246,6 +252,62 @@ export class GameScene extends Phaser.Scene {
 
   private emitHp() { this.game.events.emit(EVT.HP, this.player.hp); }
 
+  /** Living cave air: a light shaft over the starting drop, dust motes
+   *  drifting around the camera, and water drips from random ceilings. */
+  private setupAtmosphere() {
+    // sun bleeding in from the surface: anchored inside the ceiling rock (top
+    // edge hidden by tiles) and long enough that the rock at the shaft's bend
+    // is what cuts it off, not the texture
+    const beam = this.add.image(35 * 16, 4, 'light-beam').setOrigin(0.5, 0)
+      .setDisplaySize(120, 620).setAngle(5)
+      .setDepth(-8).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.75);
+    this.tweens.add({ targets: beam, alpha: 0.45, duration: 2800,
+      yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+
+    // dust motes: spawned in world space in a window around the camera
+    this.add.particles(0, 0, 'mote', {
+      x: () => this.cameras.main.midPoint.x + Phaser.Math.Between(-220, 220),
+      y: () => this.cameras.main.midPoint.y + Phaser.Math.Between(-130, 130),
+      speedX: { min: -6, max: 6 }, speedY: { min: -4, max: 3 },
+      alpha: { start: 0.65, end: 0 }, scale: { min: 0.7, max: 1.2 },
+      lifespan: 6000, frequency: 240,
+    }).setDepth(20);
+
+    // drip points: air cells right under rock with some headroom below
+    const t = this.level.terrain;
+    const solid = (x: number, y: number) => t.getTileAt(x, y) !== null;
+    for (let y = 1; y < t.layer.height - 2; y++) {
+      for (let x = 1; x < t.layer.width - 1; x++) {
+        if (solid(x, y) || !solid(x, y - 1) || solid(x, y + 1) || solid(x, y + 2)) continue;
+        if (((x * 2654435761) ^ (y * 40503)) % 41 !== 0) continue;
+        let fy = y + 1;
+        while (fy < t.layer.height && !solid(x, fy)) fy++;
+        if (fy - y < 3) continue;
+        this.drips.push({ x: x * 16 + 8, top: y * 16 + 2, floor: fy * 16 });
+      }
+    }
+    this.time.addEvent({ delay: 420, loop: true, callback: () => this.spawnDrip() });
+  }
+
+  private spawnDrip() {
+    if (this.physics.world.isPaused || this.levelEnded) return;
+    const cam = this.cameras.main.midPoint;
+    const near = this.drips.filter(d =>
+      Math.abs(d.x - cam.x) < 250 && d.top > cam.y - 150 && d.top < cam.y + 130);
+    if (!near.length || Math.random() < 0.4) return;
+    const d = Phaser.Utils.Array.GetRandom(near);
+    const drop = this.add.image(d.x, d.top, 'droplet').setDepth(-6).setAlpha(0);
+    this.tweens.add({ targets: drop, alpha: 0.9, duration: 260, // swells...
+      onComplete: () => this.tweens.add({ targets: drop, y: d.floor - 2, // ...falls
+        duration: Math.sqrt((d.floor - d.top) / 450) * 1000, ease: 'Quad.In',
+        onComplete: () => { // ...splashes
+          const splash = this.add.circle(d.x, d.floor - 1, 2, 0x9ec4e0, 0.7).setDepth(-6);
+          this.tweens.add({ targets: splash, radius: 5, alpha: 0, duration: 200,
+            onComplete: () => splash.destroy() });
+          drop.destroy();
+        } }) });
+  }
+
   /** Deterministic background decoration: ferns/mushrooms/rubble on floors,
    *  vines/roots under ceilings. Pure visuals — no physics, behind terrain. */
   private scatterProps() {
@@ -312,12 +374,16 @@ export class GameScene extends Phaser.Scene {
     // left-ascent curtain: reveal near it, re-hide when away
     const curtainTarget = this.player.x < 24 * 16 ? 0 : 1;
     this.curtain.alpha = Phaser.Math.Linear(this.curtain.alpha, curtainTarget, 0.06);
-    // backdrop and vignette ride the camera; backdrop drifts for parallax
+    // backdrops and vignette ride the camera; each layer drifts at its own
+    // fraction of camera speed — depth through parallax
     const mid = this.cameras.main.midPoint;
     this.bgFar.setPosition(mid.x, mid.y);
+    this.bgNear.setPosition(mid.x, mid.y);
     this.vignette.setPosition(mid.x, mid.y);
     this.bgFar.tilePositionX = this.cameras.main.scrollX * 0.25;
     this.bgFar.tilePositionY = this.cameras.main.scrollY * 0.15;
+    this.bgNear.tilePositionX = this.cameras.main.scrollX * 0.55;
+    this.bgNear.tilePositionY = this.cameras.main.scrollY * 0.45;
     if (this.nail.active && this.nail.dir === 'down' && this.spikesUnderNail())
       this.player.pogo();
     if (this.playerTouchingSpikes() && !this.player.deadFlag && !this.respawnPending) {

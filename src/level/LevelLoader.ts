@@ -14,7 +14,10 @@ export function buildLevel(scene: Phaser.Scene): LevelData {
   const tiles = map.addTilesetImage('cave', 'cave-tiles')!;
   const terrain = map.createLayer('terrain', tiles)!;
   const spikes = map.createLayer('spikes', tiles)!;
+  // terrain gids: mask 1-16 in each of the 3 variant rows (offset 20 apart)
   terrain.setCollisionBetween(1, 16);
+  terrain.setCollisionBetween(21, 36);
+  terrain.setCollisionBetween(41, 56);
   spikes.setCollisionBetween(17, 17); // for overlap detection only
   const objects = map.getObjectLayer('objects')!.objects;
   return { map, terrain, spikes, objects,
