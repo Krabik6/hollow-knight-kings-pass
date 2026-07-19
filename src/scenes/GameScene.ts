@@ -32,6 +32,7 @@ export class GameScene extends Phaser.Scene {
   private bgFar!: Phaser.GameObjects.TileSprite;
   private bgNear!: Phaser.GameObjects.TileSprite;
   private vignette!: Phaser.GameObjects.Image;
+  private focusGlow!: Phaser.GameObjects.Arc;
   private drips: { x: number; top: number; floor: number }[] = [];
   private levelEnded = false;
   private respawnPending = false;
@@ -79,6 +80,9 @@ export class GameScene extends Phaser.Scene {
 
     this.nail = new NailHitbox(this, this.player);
     this.player.nail = this.nail;
+    // white gathering-light while channeling Focus
+    this.focusGlow = this.add.circle(0, 0, 18, 0xe8f2ff, 0.3)
+      .setBlendMode(Phaser.BlendModes.ADD).setDepth(5).setVisible(false);
 
     this.enemies = this.add.group();
     this.pendingCaches = [];
@@ -164,6 +168,7 @@ export class GameScene extends Phaser.Scene {
       const enemy = e as Enemy;
       const hasFury = (this.registry.get('hasFury') as boolean) ?? false;
       if (!enemy.hit(nailDamage(hasFury), this.player.x)) return;
+      this.player.gainSoul(); // striking enemies gathers SOUL
       if (this.nail.dir === 'down') this.player.pogo();
       else if (this.nail.dir !== 'up') this.player.recoil();
     });
@@ -233,6 +238,7 @@ export class GameScene extends Phaser.Scene {
         if (!this.nail.active || !this.shade?.active) return;
         const hasFury = (this.registry.get('hasFury') as boolean) ?? false;
         if (this.shade.hit(nailDamage(hasFury))) {
+          this.player.gainSoul();
           if (this.nail.dir === 'down') this.player.pogo();
           else if (this.nail.dir !== 'up') this.player.recoil();
         }
@@ -248,6 +254,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.emitHp();
+    this.game.events.emit(EVT.SOUL, this.player.soul);
   }
 
   private emitHp() { this.game.events.emit(EVT.HP, this.player.hp); }
@@ -386,6 +393,12 @@ export class GameScene extends Phaser.Scene {
     this.bgNear.tilePositionY = this.cameras.main.scrollY * 0.45;
     if (this.nail.active && this.nail.dir === 'down' && this.spikesUnderNail())
       this.player.pogo();
+    // Focus glow: swells with charge, snaps bright on each healed mask
+    if (this.player.focusing) {
+      this.focusGlow.setVisible(true).setPosition(this.player.x, this.player.y + 2);
+      this.focusGlow.setAlpha(0.12 + this.player.focusProgress * 0.3);
+      this.focusGlow.setScale(0.7 + this.player.focusProgress * 0.5);
+    } else this.focusGlow.setVisible(false);
     if (this.playerTouchingSpikes() && !this.player.deadFlag && !this.respawnPending) {
       // respawn is scheduled regardless of i-frames: standing in spikes is never ok
       this.respawnPending = true;

@@ -34,10 +34,17 @@ export const CONFIG = {
   SHADE_AGGRO: 120,
   SHADE_SPEED: 55,
   BREAKABLE_HP: 3,
+  // SOUL / Focus (timings straight from the original)
+  SOUL_MAX: 99,
+  SOUL_PER_HIT: 11,
+  FOCUS_COST: 33,
+  FOCUS_FIRST_MS: 1141,   // first mask incl. 250ms startup
+  FOCUS_NEXT_MS: 891,     // each following mask while held
 } as const;
 
 export const EVT = {
   HP: 'hp-changed',
+  SOUL: 'soul-changed',
   GEO: 'geo-changed',
   NOTIFY: 'notify',
   PLAYER_DIED: 'player-died',

@@ -78,6 +78,7 @@ class AudioEngine {
   playerDie() { this.blip(90, 0.6, 'sawtooth', -10); }
   shadeBurst() { this.blip(440, 0.3, 'sine', -14); }
   charmPickup() { this.blip(660, 0.1, 'sine', -14); this.blip(990, 0.15, 'sine', -14); }
+  focusHeal() { this.blip(523, 0.12, 'sine', -16); this.blip(784, 0.18, 'sine', -16); }
 }
 
 export const audio = new AudioEngine();

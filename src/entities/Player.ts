@@ -12,6 +12,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   nail!: NailHitbox; // assigned by GameScene
   safeGroundValidator: (x: number, y: number) => boolean = () => true; // assigned by GameScene
   hp = CONFIG.PLAYER_MAX_HP;
+  soul = 0;
+  focusing = false;
+  focusProgress = 0; // 0..1 towards the next healed mask, for the visual glow
+  private focusCharge = 0;
+  private focusChain = false; // true once a mask healed without releasing
   private invulnUntil = -Infinity;
   private safeGround = new Phaser.Math.Vector2();
   protected lastGroundedAt = 0;
@@ -23,6 +28,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key;
     jump: Phaser.Input.Keyboard.Key;
     attack: Phaser.Input.Keyboard.Key;
+    focus: Phaser.Input.Keyboard.Key;
   };
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
@@ -38,6 +44,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       left: kb.addKey(K.LEFT), right: kb.addKey(K.RIGHT),
       up: kb.addKey(K.UP), down: kb.addKey(K.DOWN),
       jump: kb.addKey(K.Z), attack: kb.addKey(K.X),
+      focus: kb.addKey(K.A),
     };
     this.createAnims();
     this.play('knight-idle');
@@ -45,6 +52,40 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   get invulnerable() { return this.scene.time.now < this.invulnUntil; }
+
+  /** Striking enemies gathers SOUL. */
+  gainSoul(n = CONFIG.SOUL_PER_HIT) {
+    this.soul = Math.min(CONFIG.SOUL_MAX, this.soul + n);
+    this.scene.game.events.emit('soul-changed', this.soul);
+  }
+
+  /** Hold FOCUS on the ground to drain SOUL and heal. Returns true while
+   *  channeling; any hit or release wastes the partial charge (as in HK). */
+  private updateFocus(delta: number, focusDown: boolean, onGround: boolean): boolean {
+    const can = focusDown && onGround && this.state !== 'hurt' &&
+      this.soul >= CONFIG.FOCUS_COST && this.hp < CONFIG.PLAYER_MAX_HP;
+    if (!can) {
+      this.focusing = false;
+      this.focusCharge = 0;
+      this.focusChain = false;
+      this.focusProgress = 0;
+      return false;
+    }
+    this.focusing = true;
+    this.focusCharge += delta;
+    const need = this.focusChain ? CONFIG.FOCUS_NEXT_MS : CONFIG.FOCUS_FIRST_MS;
+    this.focusProgress = Math.min(1, this.focusCharge / need);
+    if (this.focusCharge >= need) {
+      this.focusCharge -= need;
+      this.focusChain = true;
+      this.soul -= CONFIG.FOCUS_COST;
+      this.hp++;
+      audio.focusHeal();
+      this.scene.game.events.emit('soul-changed', this.soul);
+      this.scene.game.events.emit('hp-changed', this.hp);
+    }
+    return true;
+  }
 
   takeDamage(fromX: number): boolean {
     if (this.invulnerable || this.deadFlag) return false;
@@ -128,8 +169,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     if (onGround) this.lastGroundedAt = time;
     if (inp.jumpPressed) this.jumpBufferedAt = time;
-    if (this.nail) this.tryAttack(time, inp);
     this.trackSafeGround();
+
+    // Focus: channeling roots the Knight — no moving, attacking or jumping
+    const focusDown = this.keys.focus.isDown && !inp.jumpDown;
+    if (this.updateFocus(this.scene.game.loop.delta, focusDown, onGround)) {
+      this.setVelocityX(0);
+      const prevState = this.state;
+      this.state = nextState(this.state, { onGround, vy: body.velocity.y,
+        moving: false, hurt: this.hurtFlag, dead: this.deadFlag });
+      if (this.state !== prevState) this.play(`knight-${this.state}`, true);
+      return;
+    }
+    if (this.nail) this.tryAttack(time, inp);
 
     const inRecoil = time < this.recoilUntil;
     if (this.state !== 'hurt') {

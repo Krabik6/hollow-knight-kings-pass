@@ -8,6 +8,7 @@ import { resetRun } from '../logic/run';
 export class UIScene extends Phaser.Scene {
   private geoText!: Phaser.GameObjects.Text;
   private masks: Phaser.GameObjects.Sprite[] = [];
+  private soulOrb!: Phaser.GameObjects.Graphics;
 
   constructor() { super('ui'); }
 
@@ -15,9 +16,12 @@ export class UIScene extends Phaser.Scene {
     // HUD lives in logical 432x243 space on the supersampled canvas
     this.cameras.main.setZoom(CONFIG.SS);
     this.cameras.main.centerOn(CONFIG.WIDTH / 2, CONFIG.HEIGHT / 2);
+    // soul vessel first, masks to its right — like the original HUD
+    this.soulOrb = this.add.graphics();
+    this.drawSoul(0);
     this.masks = [];
     for (let i = 0; i < CONFIG.PLAYER_MAX_HP; i++)
-      this.masks.push(this.add.sprite(14 + i * 16, 16, 'masks', 0));
+      this.masks.push(this.add.sprite(38 + i * 16, 16, 'masks', 0));
     this.add.sprite(16, 40, 'geo', 0).setScale(1.5);
     this.geoText = this.add.text(26, 34, '0', { fontSize: '12px', color: '#e8eef2' });
     this.input.keyboard!.on('keydown-M', () =>
@@ -27,6 +31,7 @@ export class UIScene extends Phaser.Scene {
     });
     this.game.events.on(EVT.GEO, this.onGeo, this);
     this.game.events.on(EVT.HP, this.onHp, this);
+    this.game.events.on(EVT.SOUL, this.drawSoul, this);
     this.game.events.on(EVT.PLAYER_DIED, this.onDeath, this);
     this.game.events.on(EVT.NOTIFY, this.onNotify, this);
     this.game.events.on(EVT.PAUSE, this.onPause, this);
@@ -34,11 +39,31 @@ export class UIScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.game.events.off(EVT.GEO, this.onGeo, this);
       this.game.events.off(EVT.HP, this.onHp, this);
+      this.game.events.off(EVT.SOUL, this.drawSoul, this);
       this.game.events.off(EVT.PLAYER_DIED, this.onDeath, this);
       this.game.events.off(EVT.NOTIFY, this.onNotify, this);
       this.game.events.off(EVT.PAUSE, this.onPause, this);
       this.game.events.off(EVT.LEVEL_END, this.onEnd, this);
     });
+  }
+
+  /** Soul vessel: an orb that fills from the bottom as SOUL is gathered. */
+  private drawSoul(soul: number) {
+    const cx = 17, cy = 17, r = 10;
+    const g = this.soulOrb;
+    g.clear();
+    g.fillStyle(0x0a1018, 0.9).fillCircle(cx, cy, r);
+    const frac = soul / CONFIG.SOUL_MAX;
+    if (frac > 0) {
+      // liquid fill: horizontal slices from the bottom up to the fill line
+      const top = cy + r - 2 * r * frac;
+      g.fillStyle(0xe8f2ff, 0.95);
+      for (let y = Math.max(cy - r + 1, Math.ceil(top)); y < cy + r - 1; y++) {
+        const half = Math.sqrt(Math.max(0, (r - 1) * (r - 1) - (y - cy) * (y - cy)));
+        g.fillRect(cx - half, y, half * 2, 1);
+      }
+    }
+    g.lineStyle(1.5, 0xc4cfd8, 1).strokeCircle(cx, cy, r);
   }
 
   private pauseOverlay?: Phaser.GameObjects.Container;
