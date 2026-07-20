@@ -9,6 +9,7 @@ export class UIScene extends Phaser.Scene {
   private geoText!: Phaser.GameObjects.Text;
   private masks: Phaser.GameObjects.Sprite[] = [];
   private soulOrb!: Phaser.GameObjects.Graphics;
+  private bloodMasks: Phaser.GameObjects.Sprite[] = [];
 
   constructor() { super('ui'); }
 
@@ -32,6 +33,7 @@ export class UIScene extends Phaser.Scene {
     this.game.events.on(EVT.GEO, this.onGeo, this);
     this.game.events.on(EVT.HP, this.onHp, this);
     this.game.events.on(EVT.SOUL, this.drawSoul, this);
+    this.game.events.on(EVT.LIFEBLOOD, this.onLifeblood, this);
     this.game.events.on(EVT.PLAYER_DIED, this.onDeath, this);
     this.game.events.on(EVT.NOTIFY, this.onNotify, this);
     this.game.events.on(EVT.PAUSE, this.onPause, this);
@@ -40,11 +42,29 @@ export class UIScene extends Phaser.Scene {
       this.game.events.off(EVT.GEO, this.onGeo, this);
       this.game.events.off(EVT.HP, this.onHp, this);
       this.game.events.off(EVT.SOUL, this.drawSoul, this);
+      this.game.events.off(EVT.LIFEBLOOD, this.onLifeblood, this);
       this.game.events.off(EVT.PLAYER_DIED, this.onDeath, this);
       this.game.events.off(EVT.NOTIFY, this.onNotify, this);
       this.game.events.off(EVT.PAUSE, this.onPause, this);
       this.game.events.off(EVT.LEVEL_END, this.onEnd, this);
     });
+  }
+
+  /** Lifeblood masks sit to the right of the regular ones and can exceed
+   *  the normal maximum; they are spent before real masks and never healed. */
+  private onLifeblood(n: number) {
+    while (this.bloodMasks.length < n) {
+      const i = this.bloodMasks.length;
+      const m = this.add.sprite(38 + (CONFIG.PLAYER_MAX_HP + i) * 16, 16, 'masks', 2);
+      m.setScale(0).setAlpha(0);
+      this.tweens.add({ targets: m, scale: 1, alpha: 1, duration: 200, ease: 'Back.Out' });
+      this.bloodMasks.push(m);
+    }
+    while (this.bloodMasks.length > n) {
+      const m = this.bloodMasks.pop()!;
+      this.tweens.add({ targets: m, scale: 1.6, alpha: 0, duration: 180,
+        onComplete: () => m.destroy() });
+    }
   }
 
   /** Soul vessel: an orb that fills from the bottom as SOUL is gathered. */

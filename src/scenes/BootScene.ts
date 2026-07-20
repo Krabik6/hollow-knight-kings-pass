@@ -14,6 +14,7 @@ const SHEETS: [string, string, number, number][] = [
   ['bug-pieces', 'bug-pieces.png', 16, 8],
   ['gate-cracks', 'gate-cracks.png', 48, 112],
   ['props', 'props.png', 24, 32],
+  ['lifeseed', 'lifeseed.png', 16, 16],
 ];
 
 export class BootScene extends Phaser.Scene {
@@ -39,6 +40,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('exit-arch', 'exit-arch.png');
     this.load.image('bg-cave', 'bg-cave.png');
     this.load.image('bg-near', 'bg-near.png');
+    this.load.image('lifeblood-cocoon', 'lifeblood-cocoon.png');
     this.load.image('mote', 'mote.png');
     this.load.image('droplet', 'droplet.png');
     this.load.setPath('');

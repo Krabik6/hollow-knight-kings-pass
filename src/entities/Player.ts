@@ -12,6 +12,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   nail!: NailHitbox; // assigned by GameScene
   safeGroundValidator: (x: number, y: number) => boolean = () => true; // assigned by GameScene
   hp = CONFIG.PLAYER_MAX_HP;
+  lifeblood = 0;   // temporary blue masks: stack past the max, cannot be healed
   soul = 0;
   focusing = false;
   focusProgress = 0; // 0..1 towards the next healed mask, for the visual glow
@@ -23,6 +24,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpBufferedAt = -Infinity;
   private lastAttackAt = -Infinity;
   private recoilUntil = -Infinity;
+  private attackAnimUntil = -Infinity;
+  private currentAnim = 'knight-idle';
   keys!: {
     left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key;
     up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key;
@@ -87,9 +90,21 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
+  /** Absorbing a Lifeseed adds a temporary blue mask on top of the max. */
+  gainLifeblood() {
+    this.lifeblood++;
+    this.scene.game.events.emit('lifeblood-changed', this.lifeblood);
+  }
+
   takeDamage(fromX: number): boolean {
     if (this.invulnerable || this.deadFlag) return false;
-    this.hp--;
+    // lifeblood shields the regular masks and is spent first
+    if (this.lifeblood > 0) {
+      this.lifeblood--;
+      this.scene.game.events.emit('lifeblood-changed', this.lifeblood);
+    } else {
+      this.hp--;
+    }
     audio.hurt();
     this.invulnUntil = this.scene.time.now + CONFIG.IFRAMES_MS;
     this.hurtFlag = true;
@@ -124,6 +139,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     a.create({ key: 'knight-fall', frames: a.generateFrameNumbers('knight', { start: 16, end: 17 }), frameRate: 6, repeat: -1 });
     a.create({ key: 'knight-hurt', frames: a.generateFrameNumbers('knight', { start: 18, end: 19 }), frameRate: 8 });
     a.create({ key: 'knight-death', frames: a.generateFrameNumbers('knight', { start: 20, end: 25 }), frameRate: 7 });
+    a.create({ key: 'knight-attack', frames: a.generateFrameNumbers('knight', { start: 26, end: 27 }), frameRate: 14 });
+    a.create({ key: 'knight-focus', frames: [{ key: 'knight', frame: 28 }], frameRate: 1 });
   }
 
   protected readInput() {
@@ -141,6 +158,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (time - this.lastAttackAt < CONFIG.NAIL_COOLDOWN_MS) return;
     if (!Phaser.Input.Keyboard.JustDown(this.keys.attack)) return;
     this.lastAttackAt = time;
+    this.attackAnimUntil = time + CONFIG.NAIL_ACTIVE_MS;
     const onGround = (this.body as Phaser.Physics.Arcade.Body).blocked.down;
     // in the air Down wins over Up: pogo must not be stolen by a stray Up press
     const dir = inp.downDir && !onGround ? 'down'
@@ -175,10 +193,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const focusDown = this.keys.focus.isDown && !inp.jumpDown;
     if (this.updateFocus(this.scene.game.loop.delta, focusDown, onGround)) {
       this.setVelocityX(0);
-      const prevState = this.state;
       this.state = nextState(this.state, { onGround, vy: body.velocity.y,
         moving: false, hurt: this.hurtFlag, dead: this.deadFlag });
-      if (this.state !== prevState) this.play(`knight-${this.state}`, true);
+      this.setAnim('knight-focus');
       return;
     }
     if (this.nail) this.tryAttack(time, inp);
@@ -208,12 +225,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     if (body.velocity.y > CONFIG.MAX_FALL_SPEED)
       this.setVelocityY(CONFIG.MAX_FALL_SPEED);
 
-    const prev = this.state;
     this.state = nextState(this.state, {
       onGround, vy: body.velocity.y,
       moving: Math.abs(body.velocity.x) > 1,
       hurt: this.hurtFlag, dead: this.deadFlag,
     });
-    if (this.state !== prev) this.play(`knight-${this.state}`, true);
+    // the swing pose briefly overrides idle/run/air states, never hurt/death
+    const attacking = time < this.attackAnimUntil &&
+      this.state !== 'hurt' && !this.deadFlag;
+    this.setAnim(attacking ? 'knight-attack' : `knight-${this.state}`);
+  }
+
+  private setAnim(key: string) {
+    if (this.currentAnim === key) return;
+    this.currentAnim = key;
+    this.play(key, true);
   }
 }

@@ -6,7 +6,7 @@ SOLID = {"#", "B", "W"}  # breakables count as solid neighbors for autotiling
 OBJECT_TYPES = {"P": "player", "C": "crawlid", "V": "vengefly",
                 "B": "breakable", "W": "bigwall", "b": "plank", "A": "charm",
                 "E": "exit", "D": "collapse", "G": "geocache", "S": "stalactite",
-                "F": "beamfloor", "K": "beam"}
+                "F": "beamfloor", "K": "beam", "L": "cocoon"}
 SPIKE_GID = 17
 
 def parse_grid(text):

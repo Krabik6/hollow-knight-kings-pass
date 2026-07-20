@@ -10,4 +10,5 @@ export function resetRun(registry: Phaser.Data.DataManager) {
   registry.set('floorCollapsed', false);
   registry.set('beamFloorBroken', false);
   registry.set('takenCaches', []);
+  registry.set('cocoonsBroken', []);
 }

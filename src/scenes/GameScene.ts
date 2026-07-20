@@ -13,6 +13,8 @@ import { Shade } from '../entities/Shade';
 import { Breakable, type WallKind } from '../entities/Breakable';
 import { Charm } from '../entities/Charm';
 import { GeoCacheBug } from '../entities/GeoCacheBug';
+import { LifebloodCocoon } from '../entities/LifebloodCocoon';
+import { Lifeseed } from '../entities/enemies/Lifeseed';
 import { CollapsingFloor } from '../entities/CollapsingFloor';
 import { Stalactite } from '../entities/Stalactite';
 import { CONFIG, EVT } from '../config';
@@ -74,6 +76,8 @@ export class GameScene extends Phaser.Scene {
     // player's fractional motion is precisely what causes ±1px judder.
     this.cameras.main.startFollow(this.player, true, 0.1, 0.18);
     this.cameras.main.setDeadzone(60, 0);
+    // sit the Knight below centre so more of the room ahead/above is visible
+    this.cameras.main.setFollowOffset(0, 28);
     // supersampled canvas: sub-(world)pixel motion, chunky art stays intact
     this.cameras.main.setZoom(CONFIG.SS);
     this.cameras.main.roundPixels = false;
@@ -148,6 +152,17 @@ export class GameScene extends Phaser.Scene {
         });
       }
       if (o.type === 'geocache') this.pendingCaches.push({ x: o.x! + 8, y: o.y! + 8 });
+      if (o.type === 'cocoon') {
+        const id = `cocoon-${o.x}-${o.y}`;
+        const brokenCocoons: string[] = this.registry.get('cocoonsBroken') ?? [];
+        if (!brokenCocoons.includes(id)) {
+          const cocoon = new LifebloodCocoon(this, o.x!, o.y!, id,
+            this.player, this.enemies, this.level.terrain);
+          this.physics.add.overlap(this.nail, cocoon, () => {
+            if (this.nail.active && cocoon.active) cocoon.burst();
+          });
+        }
+      }
       if (o.type === 'stalactite') {
         // +10 tucks the sprite top 2px into the ceiling tile — no visible seam
         const st = new Stalactite(this, o.x! + 8, o.y! + 10, this.player, this.level.terrain);
@@ -168,7 +183,7 @@ export class GameScene extends Phaser.Scene {
       const enemy = e as Enemy;
       const hasFury = (this.registry.get('hasFury') as boolean) ?? false;
       if (!enemy.hit(nailDamage(hasFury), this.player.x)) return;
-      this.player.gainSoul(); // striking enemies gathers SOUL
+      if (!(enemy instanceof Lifeseed)) this.player.gainSoul(); // seeds give no SOUL
       if (this.nail.dir === 'down') this.player.pogo();
       else if (this.nail.dir !== 'up') this.player.recoil();
     });
@@ -214,8 +229,11 @@ export class GameScene extends Phaser.Scene {
       this.level.spikes.getTilesWithinWorldXY(x - 16, y - 16, 32, 40)
         .every(t => t.index !== 17);
     this.physics.add.overlap(this.player, this.enemies, (_p, e) => {
-      if (this.player.takeDamage((e as Enemy).x)) this.emitHp();
+      const enemy = e as Enemy;
+      if (enemy.touchDamage <= 0) return; // Lifeseeds are harmless
+      if (this.player.takeDamage(enemy.x)) this.emitHp();
     });
+    this.events.on('lifeseed-killed', () => this.player.gainLifeblood());
 
     this.input.keyboard!.once('keydown', () => audio.init());
     this.dying = false;
@@ -255,6 +273,7 @@ export class GameScene extends Phaser.Scene {
 
     this.emitHp();
     this.game.events.emit(EVT.SOUL, this.player.soul);
+    this.game.events.emit(EVT.LIFEBLOOD, this.player.lifeblood);
   }
 
   private emitHp() { this.game.events.emit(EVT.HP, this.player.hp); }

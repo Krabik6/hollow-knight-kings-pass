@@ -40,11 +40,15 @@ export const CONFIG = {
   FOCUS_COST: 33,
   FOCUS_FIRST_MS: 1141,   // first mask incl. 250ms startup
   FOCUS_NEXT_MS: 891,     // each following mask while held
+  // Lifeblood: temporary blue masks stacked on top of the regular ones
+  LIFESEEDS_PER_COCOON: 3,
+  LIFESEED_SPEED: 42,
 } as const;
 
 export const EVT = {
   HP: 'hp-changed',
   SOUL: 'soul-changed',
+  LIFEBLOOD: 'lifeblood-changed',
   GEO: 'geo-changed',
   NOTIFY: 'notify',
   PLAYER_DIED: 'player-died',

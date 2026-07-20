@@ -46,12 +46,16 @@ def knight_frame(pose, t, blink=False):
     sway = 0
     flare = 0
     legs = "stand"
+    lean = 0            # forward tilt of the head (art faces right)
+    trail = 0           # how far the cloak streams out behind
     if pose == "idle":
         y0 = 8 + round(math.sin(t * 2 * math.pi))
         sway = round(math.sin(t * 2 * math.pi + 1.2))
     elif pose == "run":
         y0 = 8 + round(abs(math.sin(t * 2 * math.pi)) * 1.6)
-        flare = round(1.5 + math.sin(t * 4 * math.pi) * 1.5)
+        flare = round(math.sin(t * 4 * math.pi) * 1.5)
+        lean = 2
+        trail = 3 + round(abs(math.sin(t * 2 * math.pi)) * 2)
         legs = "run"
     elif pose == "jump":
         y0 = 7
@@ -59,62 +63,79 @@ def knight_frame(pose, t, blink=False):
         legs = "tuck"
     elif pose == "fall":
         y0 = 9
-        flare = 2 + round(t * 2)
+        flare = 3 + round(t * 2)   # cloak opens like an umbrella
         legs = "dangle"
+    elif pose == "attack":
+        y0 = 8
+        lean = -1 if t < 0.5 else 3   # recoil back, then lunge with the swing
+        trail = 0 if t < 0.5 else 4
+        flare = 1
+    elif pose == "focus":
+        y0 = 10                        # hunched over the gathering soul
+        flare = 2
     elif pose == "death":
         y0 = 8 + int(t * 14)
         legs = "none"
 
-    bot = 30
-    # ragged cloak: jagged hem, torn like the original's
-    hem = []
-    for i, hx in enumerate(range(6 - flare + sway, 19 + flare + sway, 3)):
-        hem.append((hx, bot - (i % 2) * 2))
-    d.polygon([(12, y0 + 9)] + hem + [(18 + flare + sway, bot - 1)], fill=PAL["cloak"])
-    # dusty-blue mantle folded over the back (left side of a right-facing sprite)
-    d.polygon([(9, y0 + 11), (4 - flare + sway, bot - 1), (10 + sway, bot),
-               (11, y0 + 13)], fill=cloak_blue)
-    d.line([8, y0 + 13, 6 + sway, bot - 3], fill=cloak_blue_lo)   # fold crease
-    d.line([10, y0 + 14, 9 + sway, bot - 2], fill=cloak_blue_lo)
-    if pose == "fall":
-        lift = 3 + round(t * 2)
-        d.polygon([(5 - flare, bot), (3 - flare, bot - lift), (8, bot - 1)],
-                  fill=cloak_blue_lo)
-        d.polygon([(19 + flare, bot), (21 + flare, bot - lift), (16, bot - 1)],
+    bot = 31
+    # cloak: a slim bell with a waist — narrower than the head, hem gently
+    # notched; when moving, the hem swings back and streams into a trail
+    half = 5 + max(0, round(flare / 2))
+    cx = 12 + sway - round(trail / 2)
+    d.polygon([(12 + lean, y0 + 8),
+               (12 + lean - 4, y0 + 13), (cx - half, bot - 1), (cx - half + 2, bot),
+               (cx, bot - 1), (cx + half - 2, bot),
+               (cx + half, bot - 1), (12 + lean + 4, y0 + 13)], fill=PAL["cloak"])
+    if trail:   # streaming tail of the cloak behind the run/lunge
+        d.polygon([(cx - half + 1, y0 + 16), (cx - half - trail, y0 + 19 + trail),
+                   (cx - half - 1, bot - 3), (cx - half + 2, bot - 5)],
                   fill=PAL["cloak_dark"])
+    # dusty-blue mantle: a narrow fold on the back edge, 1px proud at most
+    d.polygon([(10 + lean, y0 + 12), (cx - half - 1, bot - 2), (cx - half + 2, bot - 1),
+               (11 + lean, y0 + 14)], fill=cloak_blue)
+    d.line([10 + lean, y0 + 14, cx - half + 1, bot - 3], fill=cloak_blue_lo)  # fold crease
+    if pose == "fall":
+        lift = 2 + round(t * 2)
+        d.polygon([(cx - half, bot - 1), (cx - half - 1, bot - 1 - lift),
+                   (cx - 2, bot - 2)], fill=cloak_blue_lo)
+        d.polygon([(cx + half, bot - 1), (cx + half + 1, bot - 1 - lift),
+                   (cx + 2, bot - 2)], fill=PAL["cloak_dark"])
 
-    # legs
+    # legs: tiny sticks right under the hem, close together
     if legs == "stand":
-        d.line([10, bot, 10, bot + 1], fill=PAL["cloak_dark"], width=1)
-        d.line([14, bot, 14, bot + 1], fill=PAL["cloak_dark"], width=1)
+        d.line([11, bot, 11, bot + 1], fill=PAL["cloak_dark"], width=1)
+        d.line([13, bot, 13, bot + 1], fill=PAL["cloak_dark"], width=1)
     elif legs == "run":
         ph = round(math.sin(t * 4 * math.pi) * 2)
-        d.line([10 - ph, bot - 1, 9 - ph, bot + 1], fill=PAL["cloak_dark"], width=1)
-        d.line([14 + ph, bot - 1, 15 + ph, bot + 1], fill=PAL["cloak_dark"], width=1)
+        d.line([11 - ph, bot, 10 - ph, bot + 1], fill=PAL["cloak_dark"], width=1)
+        d.line([13 + ph, bot, 14 + ph, bot + 1], fill=PAL["cloak_dark"], width=1)
     elif legs == "dangle":
-        d.line([10, bot - 1, 9, bot + 1], fill=PAL["cloak_dark"], width=1)
-        d.line([14, bot - 1, 15, bot + 1], fill=PAL["cloak_dark"], width=1)
+        d.line([11, bot - 1, 10, bot + 1], fill=PAL["cloak_dark"], width=1)
+        d.line([13, bot - 1, 14, bot + 1], fill=PAL["cloak_dark"], width=1)
 
-    # mask: tall pale oval, slightly squared at the jaw
+    # mask: tall pale oval, slightly squared at the jaw; leans in motion
     head_c = PAL["mask_shade"] if pose == "hurt" else PAL["mask"]
-    d.ellipse([4, y0, 20, y0 + 14], fill=head_c)
-    d.rectangle([6, y0 + 10, 18, y0 + 13], fill=head_c)
-    # horns: wide base sweeping outward, then a thin tip curving up
-    d.polygon([(8, y0 + 3), (3, y0 - 1), (6, y0 - 1), (10, y0 + 1)], fill=head_c)
-    d.polygon([(3, y0 - 1), (1, y0 - 7), (3, y0 - 8), (6, y0 - 1)], fill=head_c)
-    d.polygon([(16, y0 + 3), (21, y0 - 1), (18, y0 - 1), (14, y0 + 1)], fill=head_c)
-    d.polygon([(21, y0 - 1), (23, y0 - 7), (21, y0 - 8), (18, y0 - 1)], fill=head_c)
+    hx = lean
+    d.ellipse([4 + hx, y0, 20 + hx, y0 + 12], fill=head_c)
+    d.rectangle([6 + hx, y0 + 9, 18 + hx, y0 + 11], fill=head_c)
+    # horns: smooth prongs rising from the crown, bowing slightly outward,
+    # thinning to the tip (traced from the reference sheet)
+    d.polygon([(6 + hx, y0 + 2), (5 + hx, y0 - 2), (4 + hx, y0 - 6), (5 + hx, y0 - 9),
+               (6 + hx, y0 - 8), (7 + hx, y0 - 3), (9 + hx, y0 + 1)], fill=head_c)
+    d.polygon([(18 + hx, y0 + 2), (19 + hx, y0 - 2), (20 + hx, y0 - 6), (19 + hx, y0 - 9),
+               (18 + hx, y0 - 8), (17 + hx, y0 - 3), (15 + hx, y0 + 1)], fill=head_c)
 
-    # eyes: large vertical ovals
+    # eyes: rounded ovals set mid-mask — kept clear of the jaw, or they read
+    # as tear streaks running down the face
     if pose == "death":
-        d.line([7, y0 + 8, 10, y0 + 8], fill=PAL["eye"])
-        d.line([14, y0 + 8, 17, y0 + 8], fill=PAL["eye"])
-    elif blink:
-        d.line([7, y0 + 9, 10, y0 + 9], fill=PAL["eye"])
-        d.line([14, y0 + 9, 17, y0 + 9], fill=PAL["eye"])
+        d.line([7 + hx, y0 + 6, 10 + hx, y0 + 6], fill=PAL["eye"])
+        d.line([14 + hx, y0 + 6, 17 + hx, y0 + 6], fill=PAL["eye"])
+    elif blink or pose == "focus":
+        d.line([7 + hx, y0 + 7, 10 + hx, y0 + 7], fill=PAL["eye"])
+        d.line([14 + hx, y0 + 7, 17 + hx, y0 + 7], fill=PAL["eye"])
     else:
-        d.ellipse([7, y0 + 5, 10, y0 + 12], fill=PAL["eye"])
-        d.ellipse([14, y0 + 5, 17, y0 + 12], fill=PAL["eye"])
+        d.ellipse([7 + hx, y0 + 4, 10 + hx, y0 + 9], fill=PAL["eye"])
+        d.ellipse([14 + hx, y0 + 4, 17 + hx, y0 + 9], fill=PAL["eye"])
     return img
 
 def slash_frame(direction, t):
@@ -688,23 +709,79 @@ def exit_arch():
     d.rectangle([18, 1, 22, 5], fill=PAL["rock"])
     return img
 
-def mask_frame(full):
+LB = {  # lifeblood blues
+    "shell": (34, 86, 148, 255), "shell_lo": (22, 58, 104, 255),
+    "glow": (96, 176, 234, 255), "hi": (172, 226, 255, 255),
+}
+
+def lifeblood_cocoon():
+    """A great sac of Lifeblood grown into the corner of the rock: the woody
+    root fuses with the top-left corner and the sac bulges down and right."""
+    img, d = frame(48, 48)
+    root = (26, 62, 108, 255)
+    # root spreading out of the corner, thick where it meets the stone
+    d.polygon([(0, 0), (20, 0), (14, 9), (9, 14), (0, 20)], fill=root)
+    for a, b in (((2, 0), (13, 12)), ((10, 0), (17, 8)), ((0, 10), (11, 17))):
+        d.line([a[0], a[1], b[0], b[1]], fill=LB["shell_lo"], width=2)
+    # sac: outer membrane, shell, then the glowing fluid
+    d.ellipse([4, 4, 46, 46], fill=LB["shell_lo"])
+    d.ellipse([7, 7, 44, 44], fill=LB["shell"])
+    d.ellipse([11, 11, 41, 41], fill=LB["glow"])
+    # three seeds curled up inside
+    for cx, cy in ((19, 20), (29, 26), (22, 33)):
+        d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=LB["shell"])
+        d.ellipse([cx - 2, cy - 2, cx + 1, cy + 1], fill=LB["shell_lo"])
+    # highlights along the upper-left of the bulge
+    d.arc([9, 9, 30, 30], 150, 260, fill=LB["hi"], width=2)
+    d.point([(15, 14), (13, 18)], fill=LB["hi"])
+    return img
+
+def lifeseed_frames():
+    """Lifeseed: a plump blue seed scuttling on two stubby legs. The body is
+    the same shape in every frame (only translated), and the legs keep a fixed
+    length — otherwise the cycle reads as a broken, wobbling blob."""
+    frames = []
+    for i in range(4):
+        img, d = frame(16, 16)
+        lift = [0, 1, 0, 1][i]              # small hop on alternate steps
+        top = 3 - lift
+        d.ellipse([2, top, 13, top + 9], fill=LB["shell_lo"])       # rim
+        d.ellipse([3, top + 1, 12, top + 8], fill=LB["shell"])      # shell
+        d.ellipse([5, top + 3, 10, top + 7], fill=LB["glow"])       # fluid
+        d.rectangle([6, top + 4, 7, top + 5], fill=LB["hi"])        # glint
+        # two legs of constant length, stepping out of phase
+        fy = top + 9
+        lx, rx = [(-1, 1), (0, 0), (1, -1), (0, 0)][i]
+        d.line([5, fy, 5 + lx, fy + 3], fill=LB["shell_lo"], width=1)
+        d.line([10, fy, 10 + rx, fy + 3], fill=LB["shell_lo"], width=1)
+        frames.append(img)
+    return frames
+
+def mask_frame(full, lifeblood=False):
     img, d = frame(12, 12)
-    c = PAL["mask"] if full else PAL["rock_lo"]
-    d.ellipse([1, 2, 11, 11], fill=c)
-    d.polygon([(3, 3), (1, 0), (5, 2)], fill=c)
-    d.polygon([(9, 3), (11, 0), (7, 2)], fill=c)
+    def shape(col):
+        d.ellipse([1, 2, 11, 11], fill=col)
+        d.polygon([(3, 3), (1, 0), (5, 2)], fill=col)
+        d.polygon([(9, 3), (11, 0), (7, 2)], fill=col)
+    if full or lifeblood:
+        shape(LB["glow"] if lifeblood else PAL["mask"])
+    else:
+        # spent mask: a lit rim round a dark socket, or it vanishes into the cave
+        shape((112, 126, 146, 255))
+        d.ellipse([2, 3, 10, 10], fill=(22, 28, 40, 255))
     return img
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    # frame layout: idle 0-5, run 6-13, jump 14-15, fall 16-17, hurt 18-19, death 20-25
+    # frames: idle 0-5, run 6-13, jump 14-15, fall 16-17, hurt 18-19, death 20-25, attack 26-27, focus 28
     knight = ([knight_frame("idle", i / 6, blink=(i == 4)) for i in range(6)] +
               [knight_frame("run", i / 8) for i in range(8)] +
               [knight_frame("jump", i / 2) for i in range(2)] +
               [knight_frame("fall", i / 2) for i in range(2)] +
               [knight_frame("hurt", i / 2) for i in range(2)] +
-              [knight_frame("death", i / 6) for i in range(6)])
+              [knight_frame("death", i / 6) for i in range(6)] +
+              [knight_frame("attack", i) for i in (0, 1)] +
+              [knight_frame("focus", 0)])
     sheet(knight).save(f"{OUT}/knight.png")
     sheet([slash_frame(d, t) for d in ("side", "up", "down") for t in (0, 1)]).save(f"{OUT}/slash.png")
     sheet([crawlid_frame(i / 6) for i in range(6)]).save(f"{OUT}/crawlid.png")
@@ -719,7 +796,9 @@ def main():
         rows.append([tile(m, "terrain", v) for m in range(16)] + [tile(kind="spike")] +
                     [tile(kind="deco") for _ in range(3)])
     grid_sheet(rows).save(f"{OUT}/cave-tiles.png")
-    sheet([mask_frame(True), mask_frame(False)]).save(f"{OUT}/masks.png")
+    # frame 2 is the temporary blue Lifeblood mask
+    sheet([mask_frame(True), mask_frame(False),
+           mask_frame(True, lifeblood=True)]).save(f"{OUT}/masks.png")
     collapse_tile().save(f"{OUT}/collapse.png")
     stalactite_sprite().save(f"{OUT}/stalactite.png")
     sheet(stalactite_pieces()).save(f"{OUT}/stalactite-pieces.png")
@@ -740,6 +819,8 @@ def main():
     mote_sprite().save(f"{OUT}/mote.png")
     droplet_sprite().save(f"{OUT}/droplet.png")
     sheet(prop_frames()).save(f"{OUT}/props.png")
+    lifeblood_cocoon().save(f"{OUT}/lifeblood-cocoon.png")
+    sheet(lifeseed_frames()).save(f"{OUT}/lifeseed.png")
     print("sprites written to", OUT)
 
 if __name__ == "__main__":
