@@ -26,6 +26,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private recoilUntil = -Infinity;
   private attackAnimUntil = -Infinity;
   private currentAnim = 'knight-idle';
+  private pogoBoost = false; // rising off a nail bounce, not off a jump
   keys!: {
     left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key;
     up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key;
@@ -170,6 +171,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   pogo() {
     this.setVelocityY(CONFIG.POGO_VELOCITY);
     this.lastGroundedAt = -Infinity; // no coyote jump after pogo
+    this.pogoBoost = true;           // fixed height: the jump key must not cut it
   }
 
   recoil() {
@@ -186,6 +188,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const inp = this.readInput();
 
     if (onGround) this.lastGroundedAt = time;
+    // the bounce arc ends once it peaks or the ground is reached
+    if (onGround || body.velocity.y >= 0) this.pogoBoost = false;
     if (inp.jumpPressed) this.jumpBufferedAt = time;
     this.trackSafeGround();
 
@@ -216,8 +220,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.jumpBufferedAt = -Infinity;
         this.lastGroundedAt = -Infinity;
       }
-      // variable height: release cuts upward velocity
-      if (!inp.jumpDown && body.velocity.y < 0)
+      // variable height: releasing the key cuts a jump short — but never a
+      // nail bounce, which always reaches its full arc
+      if (!inp.jumpDown && body.velocity.y < 0 && !this.pogoBoost)
         this.setVelocityY(body.velocity.y * CONFIG.JUMP_CUT_MULT);
     }
 

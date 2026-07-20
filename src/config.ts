@@ -17,7 +17,7 @@ export const CONFIG = {
   NAIL_ACTIVE_MS: 150,
   NAIL_COOLDOWN_MS: 400,
   NAIL_RECOIL: 130,
-  POGO_VELOCITY: -380,
+  POGO_VELOCITY: -330,   // ~75% of jump height, fixed (jump key does not affect it)
   PLAYER_MAX_HP: 5,
   IFRAMES_MS: 1300,
   KNOCKBACK_X: 180,
