@@ -35,6 +35,9 @@ export class GameScene extends Phaser.Scene {
   private bgNear!: Phaser.GameObjects.TileSprite;
   private vignette!: Phaser.GameObjects.Image;
   private focusGlow!: Phaser.GameObjects.Arc;
+  private furyEyes: Phaser.GameObjects.Arc[] = [];
+  private hitstopUntil = 0;
+  private pausedByPlayer = false;
   private drips: { x: number; top: number; floor: number }[] = [];
   private levelEnded = false;
   private respawnPending = false;
@@ -87,6 +90,12 @@ export class GameScene extends Phaser.Scene {
     // white gathering-light while channeling Focus
     this.focusGlow = this.add.circle(0, 0, 18, 0xe8f2ff, 0.3)
       .setBlendMode(Phaser.BlendModes.ADD).setDepth(5).setVisible(false);
+    // Fury of the Fallen: a faint ember in each eye once the charm is taken
+    this.furyEyes = [0, 1].map(() => this.add.circle(0, 0, 2.2, 0xff4530, 0.5)
+      .setBlendMode(Phaser.BlendModes.ADD).setDepth(6).setVisible(false));
+    this.tweens.add({ targets: this.furyEyes, alpha: 0.22, duration: 900,
+      yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    this.events.on('player-hurt', () => this.onPlayerHurt());
 
     this.enemies = this.add.group();
     this.pendingCaches = [];
@@ -183,6 +192,7 @@ export class GameScene extends Phaser.Scene {
       const enemy = e as Enemy;
       const hasFury = (this.registry.get('hasFury') as boolean) ?? false;
       if (!enemy.hit(nailDamage(hasFury), this.player.x)) return;
+      this.hitstop(45); // the blow lands with a beat of stillness
       if (!(enemy instanceof Lifeseed)) this.player.gainSoul(); // seeds give no SOUL
       if (this.nail.dir === 'down') this.player.pogo();
       else if (this.nail.dir !== 'up') this.player.recoil();
@@ -238,12 +248,16 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard!.once('keydown', () => audio.init());
     this.dying = false;
     this.levelEnded = false;
+    this.hitstopUntil = 0;
+    this.pausedByPlayer = false;
     this.respawnPending = false;
     this.startedAt = this.time.now;
     this.shade = undefined;
     this.input.keyboard!.on('keydown-ESC', () => {
       if (this.levelEnded || this.dying) return;
-      const paused = !this.physics.world.isPaused;
+      const paused = !this.pausedByPlayer;
+      this.pausedByPlayer = paused;
+      this.hitstopUntil = 0; // a real pause supersedes any hitstop in flight
       if (paused) { this.physics.pause(); this.anims.pauseAll(); this.time.paused = true; }
       else { this.physics.resume(); this.anims.resumeAll(); this.time.paused = false; }
       audio.setPaused(paused);
@@ -277,6 +291,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   private emitHp() { this.game.events.emit(EVT.HP, this.player.hp); }
+
+  /** Freeze the world for a few frames so a landed blow reads as impact. */
+  private hitstop(ms: number) {
+    if (this.levelEnded || this.dying || this.pausedByPlayer) return;
+    this.hitstopUntil = Math.max(this.hitstopUntil, this.time.now + ms);
+    this.physics.world.pause();
+  }
+
+  private onPlayerHurt() {
+    // no colour wash over the screen — the freeze, the shake and the Knight's
+    // own i-frame blink carry the hit
+    this.hitstop(90);
+    this.cameras.main.shake(120, 0.004);
+  }
 
   /** Living cave air: a light shaft over the starting drop, dust motes
    *  drifting around the camera, and water drips from random ceilings. */
@@ -375,6 +403,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.nail, wall, () => {
       if (!this.nail.active || !wall.active) return;
       wall.hit(this.player.x, this.nail.swingId);
+      this.hitstop(45);
       this.player.recoil();
     });
   }
@@ -394,7 +423,18 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number) {
+    // hitstop holds the world still briefly, then hands physics back
+    if (this.hitstopUntil > 0 && time >= this.hitstopUntil) {
+      this.hitstopUntil = 0;
+      if (!this.pausedByPlayer) this.physics.resume();
+    }
     if (this.physics.world.isPaused || this.levelEnded) return;
+    // fury embers ride the Knight's eye sockets
+    if (this.registry.get('hasFury')) {
+      const f = this.player.facing;
+      this.furyEyes[0].setVisible(true).setPosition(this.player.x - 3.5 * f, this.player.y - 1);
+      this.furyEyes[1].setVisible(true).setPosition(this.player.x + 3.5 * f, this.player.y - 1);
+    }
     this.player.update(time);
     this.nail.follow();
     // left-ascent curtain: reveal near it, re-hide when away
@@ -440,7 +480,14 @@ export class GameScene extends Phaser.Scene {
       this.player.setVelocity(0, 0);
       (this.player.body as Phaser.Physics.Arcade.Body).setEnable(false);
       this.game.events.emit(EVT.PLAYER_DIED);
-      resetRun(this.registry); // death = a completely fresh level
+      // the level itself resets, but the geo stays behind in a Shade that
+      // has to be hunted down at the spot of death to get it back
+      const geoState = this.registry.get('geoState') as GeoState;
+      const deathAt = { x: this.player.x, y: this.player.y };
+      resetRun(this.registry);
+      geoState.onDeath();
+      this.registry.set('geoState', geoState);
+      if (geoState.shadeGeo > 0) this.registry.set('shadePos', deathAt);
       this.game.events.emit(EVT.GEO, 0);
       this.cameras.main.fadeOut(900, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => {

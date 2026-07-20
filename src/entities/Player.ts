@@ -27,6 +27,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private attackAnimUntil = -Infinity;
   private currentAnim = 'knight-idle';
   private pogoBoost = false; // rising off a nail bounce, not off a jump
+  private nextStepAt = 0;
   keys!: {
     left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key;
     up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key;
@@ -107,6 +108,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       this.hp--;
     }
     audio.hurt();
+    this.scene.events.emit('player-hurt');
     this.invulnUntil = this.scene.time.now + CONFIG.IFRAMES_MS;
     this.hurtFlag = true;
     this.setVelocity(Math.sign(this.x - fromX) * CONFIG.KNOCKBACK_X, CONFIG.KNOCKBACK_Y);
@@ -235,6 +237,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       moving: Math.abs(body.velocity.x) > 1,
       hurt: this.hurtFlag, dead: this.deadFlag,
     });
+    // footfalls, paced to the run cycle
+    if (this.state === 'run' && time > this.nextStepAt) {
+      audio.step();
+      this.nextStepAt = time + 260;
+    }
     // the swing pose briefly overrides idle/run/air states, never hurt/death
     const attacking = time < this.attackAnimUntil &&
       this.state !== 'hurt' && !this.deadFlag;

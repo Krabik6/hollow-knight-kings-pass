@@ -220,17 +220,6 @@ def charm_frame():
     d.ellipse([7, 7, 9, 9], fill=PAL["eye"])
     return img
 
-def breakable_frame(cracked):
-    img, d = frame(32, 48)
-    d.rectangle([2, 0, 30, 47], fill=PAL["rock_hi"])
-    d.rectangle([4, 2, 28, 45], fill=PAL["rock"])
-    if cracked:
-        d.line([16, 4, 10, 20], fill=PAL["rock_lo"], width=2)
-        d.line([10, 20, 20, 30], fill=PAL["rock_lo"], width=2)
-        d.line([20, 30, 12, 44], fill=PAL["rock_lo"], width=2)
-        d.line([8, 10, 16, 24], fill=PAL["rock_lo"], width=1)
-    return img
-
 # HK-style silhouette terrain: near-black fill, lit rim only on air-facing edges
 SIL = (11, 15, 23, 255)
 SIL_DARK = (7, 10, 16, 255)
@@ -789,7 +778,6 @@ def main():
     sheet([shade_frame(i / 4) for i in range(4)]).save(f"{OUT}/shade.png")
     sheet([geo_frame(i / 4) for i in range(4)]).save(f"{OUT}/geo.png")
     charm_frame().save(f"{OUT}/charm.png")
-    sheet([breakable_frame(False), breakable_frame(True)]).save(f"{OUT}/breakable.png")
     # 3 variant rows x 20 columns: terrain 0-15, spike 16, 3 empty; gid = 1+mask+row*20
     rows = []
     for v in range(3):

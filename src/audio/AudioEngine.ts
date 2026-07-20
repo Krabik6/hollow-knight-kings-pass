@@ -81,6 +81,8 @@ class AudioEngine {
   focusHeal() { this.blip(523, 0.12, 'sine', -16); this.blip(784, 0.18, 'sine', -16); }
   lifebloodPop() { this.blip(300, 0.12, 'sine', -14); this.noise(0.12, -16); }
   lifebloodGain() { this.blip(660, 0.08, 'sine', -18); this.blip(880, 0.12, 'sine', -18); }
+  step() { this.noise(0.025, -34); }        // soft scuff of a footfall
+  spikeHurt() { this.blip(90, 0.28, 'sawtooth', -10); this.noise(0.18, -14); }
 }
 
 export const audio = new AudioEngine();
