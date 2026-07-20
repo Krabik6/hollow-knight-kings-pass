@@ -59,7 +59,8 @@ npm test         # unit tests for the pure game logic
 
 ```
 reference/extracted/tutorial01_colliders.json   colliders pulled from the original
-        │                                       game files with UnityPy
+        │                                       game files with UnityPy (not in this
+        │                                       repo — it is Team Cherry's data)
         ▼
 tools/extract_level.py                          rasterise to a 211×88 tile grid
         ▼
@@ -76,8 +77,17 @@ Each character is a tile or an object marker: `#` rock, `^` spikes, `P` spawn,
 `F` beam-held floor, `K` the strut, `B` breakable wall, `W` the exit gate,
 `b` thin wall, `G` geo cache, `L` lifeblood cocoon, `A` charm.
 
+The extracted collider dump is not committed — it is derived from the original game's
+files. `tools/level.txt` and the built tilemap are, so the level runs out of the box;
+only re-extraction needs the dump.
+
 Sprites live in the same pipeline: `python3 tools/generate_sprites.py` redraws
 everything in `assets/sprites/`.
+
+## Credit
+
+*Hollow Knight* is made by Team Cherry. This is an unaffiliated study project that
+recreates one room of it; no art, audio or code from the original game is included.
 
 ## Layout
 
