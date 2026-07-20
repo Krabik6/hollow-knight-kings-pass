@@ -10,6 +10,7 @@ export class UIScene extends Phaser.Scene {
   private masks: Phaser.GameObjects.Sprite[] = [];
   private soulOrb!: Phaser.GameObjects.Graphics;
   private bloodMasks: Phaser.GameObjects.Sprite[] = [];
+  private controlsOverlay?: Phaser.GameObjects.Container;
 
   constructor() { super('ui'); }
 
@@ -30,6 +31,10 @@ export class UIScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown-R', () => {
       if (this.pauseOverlay) this.restartGame();
     });
+    this.input.keyboard!.on('keydown-C', () => {
+      if (this.pauseOverlay) this.toggleControls();
+    });
+    this.showStartHint();
     this.game.events.on(EVT.GEO, this.onGeo, this);
     this.game.events.on(EVT.HP, this.onHp, this);
     this.game.events.on(EVT.SOUL, this.drawSoul, this);
@@ -88,13 +93,68 @@ export class UIScene extends Phaser.Scene {
 
   private pauseOverlay?: Phaser.GameObjects.Container;
 
+  /** Every binding, spelled out — nothing here is guessable otherwise. */
+  private static readonly CONTROLS: [string, string][] = [
+    ['Arrows', 'move'],
+    ['Z', 'jump (hold for height)'],
+    ['X', 'strike'],
+    ['Down + X in air', 'pogo off enemies and spikes'],
+    ['Up + X', 'strike upwards'],
+    ['A (hold)', 'focus: spend SOUL to heal'],
+    ['Esc', 'pause'],
+    ['C', 'controls (while paused)'],
+    ['M', 'mute'],
+    ['R', 'restart level (while paused)'],
+  ];
+
+  private toggleControls() {
+    if (this.controlsOverlay) {
+      this.controlsOverlay.destroy();
+      this.controlsOverlay = undefined;
+      return;
+    }
+    const rows = UIScene.CONTROLS;
+    const top = CY - rows.length * 6 - 8;
+    const items: Phaser.GameObjects.GameObject[] = [
+      this.add.rectangle(CX, CY, CONFIG.WIDTH, CONFIG.HEIGHT, 0x05080e), // opaque: the pause screen must not bleed through
+      this.add.text(CX, top - 16, 'CONTROLS',
+        { fontSize: '14px', color: '#e8eef2' }).setOrigin(0.5),
+    ];
+    rows.forEach(([key, what], i) => {
+      const y = top + i * 12;
+      items.push(this.add.text(CX - 12, y, key,
+        { fontSize: '9px', color: '#e8eef2' }).setOrigin(1, 0.5));
+      items.push(this.add.text(CX + 12, y, what,
+        { fontSize: '9px', color: '#8fa8bf' }).setOrigin(0, 0.5));
+    });
+    items.push(this.add.text(CX, top + rows.length * 12 + 10, 'C to close',
+      { fontSize: '9px', color: '#5d7182' }).setOrigin(0.5));
+    this.controlsOverlay = this.add.container(0, 0, items).setDepth(50);
+  }
+
+  /** A quiet nudge at the start so the basics are never a mystery. */
+  private showStartHint() {
+    const t = this.add.text(CX, CONFIG.HEIGHT - 22,
+      'Arrows move   Z jump   X strike   hold A to heal   Esc pause',
+      { fontSize: '9px', color: '#8fa8bf' }).setOrigin(0.5).setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, duration: 600, hold: 4200, yoyo: true,
+      onComplete: () => t.destroy() });
+  }
+
   private onPause(paused: boolean) {
-    if (!paused) { this.pauseOverlay?.destroy(); this.pauseOverlay = undefined; return; }
+    if (!paused) {
+      this.pauseOverlay?.destroy();
+      this.pauseOverlay = undefined;
+      this.controlsOverlay?.destroy();
+      this.controlsOverlay = undefined;
+      return;
+    }
     this.pauseOverlay = this.add.container(0, 0, [
       this.add.rectangle(CX, CY, CONFIG.WIDTH, CONFIG.HEIGHT, 0x000000, 0.6),
       this.add.text(CX, CY - 15, 'PAUSED', { fontSize: '20px', color: '#e8eef2' }).setOrigin(0.5),
       this.add.text(CX, CY + 15, 'Esc to resume', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
-      this.add.text(CX, CY + 32, 'R to restart level', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
+      this.add.text(CX, CY + 32, 'C for controls', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
+      this.add.text(CX, CY + 47, 'R to restart level', { fontSize: '11px', color: '#8fa8bf' }).setOrigin(0.5),
     ]);
   }
 
