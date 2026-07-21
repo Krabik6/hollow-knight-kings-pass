@@ -19,7 +19,7 @@ import { CollapsingFloor } from '../entities/CollapsingFloor';
 import { Stalactite } from '../entities/Stalactite';
 import { CONFIG, EVT } from '../config';
 import { audio } from '../audio/AudioEngine';
-import { spawnDebris } from '../entities/debris';
+import { spawnDebris, nailSpark } from '../entities/debris';
 
 export class GameScene extends Phaser.Scene {
   level!: LevelData;
@@ -192,6 +192,7 @@ export class GameScene extends Phaser.Scene {
       const enemy = e as Enemy;
       const hasFury = (this.registry.get('hasFury') as boolean) ?? false;
       if (!enemy.hit(nailDamage(hasFury), this.player.x)) return;
+      nailSpark(this, this.nail.x, this.nail.y); // white star burst at the contact point
       this.hitstop(45); // the blow lands with a beat of stillness
       if (!(enemy instanceof Lifeseed)) this.player.gainSoul(); // seeds give no SOUL
       if (this.nail.dir === 'down') this.player.pogo();

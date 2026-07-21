@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import { nextState, type PlayerState } from '../logic/playerFsm';
 import { audio } from '../audio/AudioEngine';
 import type { NailHitbox } from './NailHitbox';
+import { dustPuff } from './debris';
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
   state: PlayerState = 'idle';
@@ -28,6 +29,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private currentAnim = 'knight-idle';
   private pogoBoost = false; // rising off a nail bounce, not off a jump
   private nextStepAt = 0;
+  private wasOnGround = true;
+  private lastAirVy = 0; // downward speed just before touching down, for landing dust
   keys!: {
     left: Phaser.Input.Keyboard.Key; right: Phaser.Input.Keyboard.Key;
     up: Phaser.Input.Keyboard.Key; down: Phaser.Input.Keyboard.Key;
@@ -189,6 +192,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const onGround = body.blocked.down;
     const inp = this.readInput();
 
+    // landing dust: a puff scaled to how hard the Knight hit the ground
+    if (onGround && !this.wasOnGround && this.lastAirVy > 120) {
+      const n = this.lastAirVy > 340 ? 6 : this.lastAirVy > 220 ? 4 : 2;
+      dustPuff(this.scene, this.x, this.y + 15, n, 8);
+    }
+    if (!onGround) this.lastAirVy = body.velocity.y;
+    this.wasOnGround = onGround;
+
     if (onGround) this.lastGroundedAt = time;
     // the bounce arc ends once it peaks or the ground is reached
     if (onGround || body.velocity.y >= 0) this.pogoBoost = false;
@@ -240,6 +251,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // footfalls, paced to the run cycle
     if (this.state === 'run' && time > this.nextStepAt) {
       audio.step();
+      dustPuff(this.scene, this.x - this.facing * 5, this.y + 15, 1, 3); // kick behind the trailing foot
       this.nextStepAt = time + 260;
     }
     // the swing pose briefly overrides idle/run/air states, never hurt/death
