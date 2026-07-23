@@ -82,8 +82,10 @@ export class UIScene extends Phaser.Scene {
     const frac = Phaser.Math.Clamp(soul / CONFIG.SOUL_MAX, 0, 1);
     if (frac > 0) {
       // liquid fill: slices from the surface line down to the very bottom,
-      // a bright meniscus riding the top so a full vessel reads as truly full
-      const rin = r - 1;
+      // a bright meniscus riding the top so a full vessel reads as truly full.
+      // fill right out to the rim radius so the stroke sits on top of it with
+      // no dark gap showing between liquid and border
+      const rin = r;
       const top = Math.round(cy + rin - 2 * rin * frac);
       for (let y = Math.max(cy - rin, top); y <= cy + rin; y++) {
         const half = Math.sqrt(Math.max(0, rin * rin - (y - cy) * (y - cy)));
