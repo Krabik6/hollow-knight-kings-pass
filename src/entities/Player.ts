@@ -230,6 +230,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (buffered && canCoyote && body.velocity.y >= 0) {
         this.setVelocityY(CONFIG.JUMP_VELOCITY);
         audio.jump();
+        dustPuff(this.scene, this.x, this.y + 15, 4, 7); // kick-off dust at the feet
         this.jumpBufferedAt = -Infinity;
         this.lastGroundedAt = -Infinity;
       }
@@ -251,7 +252,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // footfalls, paced to the run cycle
     if (this.state === 'run' && time > this.nextStepAt) {
       audio.step();
-      dustPuff(this.scene, this.x - this.facing * 5, this.y + 15, 1, 3); // kick behind the trailing foot
+      dustPuff(this.scene, this.x - this.facing * 5, this.y + 15, 3, 4); // kick behind the trailing foot
       this.nextStepAt = time + 260;
     }
     // the swing pose briefly overrides idle/run/air states, never hurt/death

@@ -69,10 +69,11 @@ export function slashStreak(scene: Phaser.Scene, x: number, y: number,
 /** Soft dust kicked up at the feet — landing puff or a running footfall. */
 export function dustPuff(scene: Phaser.Scene, x: number, y: number, n = 1, spread = 5) {
   const p = scene.add.particles(x, y, 'mote', {
-    speedX: { min: -spread * 6, max: spread * 6 }, speedY: { min: -36, max: -10 },
-    lifespan: 340, scale: { start: 0.5, end: 0 },
-    tint: 0x8a94a6, alpha: { start: 0.5, end: 0 }, emitting: false,
-  }).setDepth(7);
+    speedX: { min: -spread * 7, max: spread * 7 }, speedY: { min: -52, max: -14 },
+    lifespan: { min: 380, max: 560 }, scale: { start: 1.15, end: 0 },
+    tint: [0x9aa6b8, 0xbcc8da], alpha: { start: 0.85, end: 0 },
+    gravityY: 70, emitting: false,
+  }).setDepth(9);
   p.explode(n);
-  scene.time.delayedCall(360, () => p.destroy());
+  scene.time.delayedCall(600, () => p.destroy());
 }
