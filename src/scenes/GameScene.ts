@@ -509,7 +509,9 @@ export class GameScene extends Phaser.Scene {
       resetRun(this.registry);
       geoState.onDeath();
       this.registry.set('geoState', geoState);
-      if (geoState.shadeGeo > 0) this.registry.set('shadePos', deathAt);
+      // the Shade always appears at the spot of death, even with no geo to hold
+      // — as in the original; killing it just returns whatever it carried (0+)
+      this.registry.set('shadePos', deathAt);
       this.game.events.emit(EVT.GEO, 0);
       this.cameras.main.fadeOut(900, 0, 0, 0);
       this.cameras.main.once('camerafadeoutcomplete', () => {
