@@ -46,6 +46,26 @@ export function nailSpark(scene: Phaser.Scene, x: number, y: number) {
   scene.time.delayedCall(240, () => p.destroy());
 }
 
+/** Thin sharp horizontal ray of light thrown out along a landed nail strike —
+ *  the bright streak the original flashes at the moment a blow connects.
+ *  `angle` in degrees orients it to the swing direction (0 = out to the right). */
+export function slashStreak(scene: Phaser.Scene, x: number, y: number,
+                            facing: number, angle = 0) {
+  const cont = scene.add.container(x, y).setDepth(21).setAngle(angle);
+  // soft outer glow + a crisp 1px core, both tapering to a point outward
+  const glow = scene.add.ellipse(facing * 22, 0, 60, 5, 0xcfe6ff, 0.5)
+    .setBlendMode(Phaser.BlendModes.ADD);
+  const core = scene.add.ellipse(facing * 22, 0, 58, 1.6, 0xffffff, 1)
+    .setBlendMode(Phaser.BlendModes.ADD);
+  cont.add([glow, core]);
+  cont.setScale(0.5, 1);
+  scene.tweens.add({
+    targets: cont, scaleX: 1.25, alpha: 0,
+    duration: 130, ease: 'Cubic.Out',
+    onComplete: () => cont.destroy(),
+  });
+}
+
 /** Soft dust kicked up at the feet — landing puff or a running footfall. */
 export function dustPuff(scene: Phaser.Scene, x: number, y: number, n = 1, spread = 5) {
   const p = scene.add.particles(x, y, 'mote', {

@@ -15,6 +15,7 @@ const SHEETS: [string, string, number, number][] = [
   ['gate-cracks', 'gate-cracks.png', 48, 112],
   ['props', 'props.png', 24, 32],
   ['lifeseed', 'lifeseed.png', 16, 16],
+  ['floor-cracks', 'floor-cracks.png', 16, 16],
 ];
 
 export class BootScene extends Phaser.Scene {
@@ -31,6 +32,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('cave-tiles', 'cave-tiles.png');
     this.load.image('charm', 'charm.png');
     this.load.image('collapse', 'collapse.png');
+    this.load.image('collapse-crack', 'collapse-crack.png');
+    this.load.image('beamfloor', 'beamfloor.png');
+    this.load.image('beamfloor-crack', 'beamfloor-crack.png');
     this.load.image('stalactite', 'stalactite.png');
     this.load.image('beam', 'beam.png');
     this.load.image('wall-stone', 'wall-stone.png');

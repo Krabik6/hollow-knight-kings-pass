@@ -77,18 +77,24 @@ export class UIScene extends Phaser.Scene {
     const cx = 17, cy = 17, r = 10;
     const g = this.soulOrb;
     g.clear();
-    g.fillStyle(0x0a1018, 0.9).fillCircle(cx, cy, r);
-    const frac = soul / CONFIG.SOUL_MAX;
+    g.fillStyle(0x6fbcff, 0.1).fillCircle(cx, cy, r + 2); // faint soul halo
+    g.fillStyle(0x0a1018, 0.92).fillCircle(cx, cy, r);    // empty vessel well
+    const frac = Phaser.Math.Clamp(soul / CONFIG.SOUL_MAX, 0, 1);
     if (frac > 0) {
-      // liquid fill: horizontal slices from the bottom up to the fill line
-      const top = cy + r - 2 * r * frac;
-      g.fillStyle(0xe8f2ff, 0.95);
-      for (let y = Math.max(cy - r + 1, Math.ceil(top)); y < cy + r - 1; y++) {
-        const half = Math.sqrt(Math.max(0, (r - 1) * (r - 1) - (y - cy) * (y - cy)));
+      // liquid fill: slices from the surface line down to the very bottom,
+      // a bright meniscus riding the top so a full vessel reads as truly full
+      const rin = r - 1;
+      const top = Math.round(cy + rin - 2 * rin * frac);
+      for (let y = Math.max(cy - rin, top); y <= cy + rin; y++) {
+        const half = Math.sqrt(Math.max(0, rin * rin - (y - cy) * (y - cy)));
+        if (half <= 0) continue;
+        const surface = y - top < 1;
+        g.fillStyle(surface ? 0xffffff : 0xe8f2ff, surface ? 1 : 0.95);
         g.fillRect(cx - half, y, half * 2, 1);
       }
     }
     g.lineStyle(1.5, 0xc4cfd8, 1).strokeCircle(cx, cy, r);
+    g.fillStyle(0xffffff, 0.5).fillCircle(cx - 3.5, cy - 4, 1.2); // rim glint
   }
 
   private pauseOverlay?: Phaser.GameObjects.Container;

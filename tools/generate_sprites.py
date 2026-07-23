@@ -265,15 +265,61 @@ def tile(mask=None, kind="terrain", variant=0):
     return img
 
 def collapse_tile():
-    img, d = frame(16, 16)
-    d.rectangle([0, 0, 15, 15], fill=SIL)
-    d.rectangle([0, 0, 15, 0], fill=RIM_LIT)
+    # A full-thickness floor slab (4 tiles tall) so it is indistinguishable from
+    # the solid ground on either side — the drop must be a surprise, no crack
+    # telegraph. Lit top surface, dark rock body, shaded underside over the pit.
+    img, d = frame(16, 64)
+    d.rectangle([0, 0, 15, 63], fill=SIL)
+    for gx, gy in [(4, 6), (11, 14), (3, 25), (12, 30), (6, 42), (13, 50), (4, 58), (9, 36)]:
+        d.point((gx, gy), fill=SIL_DARK)   # grain scattered down the face
+    d.rectangle([0, 0, 15, 0], fill=RIM_LIT)   # lit top edge, matches terrain
     d.rectangle([0, 1, 15, 1], fill=RIM_MID)
-    crack = (34, 44, 62, 255)
-    d.line([4, 2, 7, 8], fill=crack, width=1)
-    d.line([7, 8, 5, 14], fill=crack, width=1)
-    d.line([11, 3, 9, 9], fill=crack, width=1)
-    d.line([9, 9, 12, 15], fill=crack, width=1)
+    d.rectangle([0, 63, 15, 63], fill=RIM_DIM) # shaded underside
+    return img
+
+def collapse_crack_tile():
+    # The same slab split by fractures racing down its face — shown for a beat
+    # while it crumbles, after it has already taken the Knight's weight.
+    img = collapse_tile()
+    d = ImageDraw.Draw(img)
+    crack = (8, 12, 19, 255)
+    for seg in ([4, 2, 7, 14], [7, 14, 5, 30], [5, 30, 8, 48], [8, 48, 6, 62],
+                [11, 2, 9, 16], [9, 16, 12, 34], [12, 34, 10, 52], [7, 14, 11, 20]):
+        d.line(seg, fill=crack, width=1)
+    return img
+
+def floor_cracks():
+    # Three stages of fracture spreading across a floor tile, like the gate's
+    # damage sheet — dark hairlines branching into a shattered web. Transparent
+    # so it overlays the real ground while it crumbles.
+    crack = (8, 12, 19, 255)
+    frames = []
+    img, d = frame(16, 16)                        # stage 0 — first hairlines
+    d.line([5, 2, 7, 9], fill=crack); d.line([10, 4, 9, 11], fill=crack)
+    frames.append(img)
+    img, d = frame(16, 16)                        # stage 1 — branching
+    d.line([5, 1, 7, 9], fill=crack); d.line([7, 9, 4, 15], fill=crack)
+    d.line([7, 9, 11, 12], fill=crack)
+    d.line([10, 2, 9, 10], fill=crack); d.line([9, 10, 13, 14], fill=crack)
+    frames.append(img)
+    img, d = frame(16, 16)                        # stage 2 — shattered
+    d.line([5, 0, 7, 8], fill=crack); d.line([7, 8, 3, 15], fill=crack)
+    d.line([7, 8, 12, 11], fill=crack); d.line([12, 11, 15, 15], fill=crack)
+    d.line([10, 1, 9, 9], fill=crack); d.line([9, 9, 13, 13], fill=crack)
+    d.line([2, 6, 6, 7], fill=crack); d.line([9, 9, 7, 15], fill=crack)
+    frames.append(img)
+    return frames
+
+def beamfloor_tile():
+    # The beam-held floor is a thin ledge — a plain lit-top surface tile.
+    return tile(mask=0b1110, kind="terrain", variant=0)
+
+def beamfloor_crack_tile():
+    img = beamfloor_tile()
+    d = ImageDraw.Draw(img)
+    crack = (8, 12, 19, 255)
+    for seg in ([4, 2, 7, 8], [7, 8, 5, 15], [11, 2, 9, 9], [9, 9, 12, 15]):
+        d.line(seg, fill=crack, width=1)
     return img
 
 def stalactite_pieces():
@@ -788,6 +834,10 @@ def main():
     sheet([mask_frame(True), mask_frame(False),
            mask_frame(True, lifeblood=True)]).save(f"{OUT}/masks.png")
     collapse_tile().save(f"{OUT}/collapse.png")
+    collapse_crack_tile().save(f"{OUT}/collapse-crack.png")
+    beamfloor_tile().save(f"{OUT}/beamfloor.png")
+    beamfloor_crack_tile().save(f"{OUT}/beamfloor-crack.png")
+    sheet(floor_cracks()).save(f"{OUT}/floor-cracks.png")
     stalactite_sprite().save(f"{OUT}/stalactite.png")
     sheet(stalactite_pieces()).save(f"{OUT}/stalactite-pieces.png")
     sheet(shard_frames()).save(f"{OUT}/shards.png")

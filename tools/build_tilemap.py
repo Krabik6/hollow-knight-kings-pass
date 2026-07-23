@@ -2,7 +2,8 @@
 import json, sys, os
 
 TILE = 16
-SOLID = {"#", "B", "W"}  # breakables count as solid neighbors for autotiling
+SOLID = {"#", "B", "W", "D", "F"}  # breakables + collapsing floors read solid, so
+                                   # neighbours draw no rim seam toward them
 OBJECT_TYPES = {"P": "player", "C": "crawlid", "V": "vengefly",
                 "B": "breakable", "W": "bigwall", "b": "plank", "A": "charm",
                 "E": "exit", "D": "collapse", "G": "geocache", "S": "stalactite",
@@ -31,7 +32,9 @@ def build_map(grid):
     for y in range(h):
         for x in range(w):
             ch = grid[y][x]
-            if ch == "#":
+            # 'D' renders as ordinary autotiled terrain (seamless, full thickness)
+            # AND emits a collapse marker — the tiles are removed when it gives way
+            if ch == "#" or ch == "D":
                 v = ((x * 73856093) ^ (y * 19349663)) % VARIANTS
                 terrain.append(1 + _mask(grid, x, y) + v * 20)
             else:

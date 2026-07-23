@@ -16,10 +16,11 @@ import { GeoCacheBug } from '../entities/GeoCacheBug';
 import { LifebloodCocoon } from '../entities/LifebloodCocoon';
 import { Lifeseed } from '../entities/enemies/Lifeseed';
 import { CollapsingFloor } from '../entities/CollapsingFloor';
+import { CollapsingTerrain } from '../entities/CollapsingTerrain';
 import { Stalactite } from '../entities/Stalactite';
 import { CONFIG, EVT } from '../config';
 import { audio } from '../audio/AudioEngine';
-import { spawnDebris, nailSpark } from '../entities/debris';
+import { spawnDebris, slashStreak } from '../entities/debris';
 
 export class GameScene extends Phaser.Scene {
   level!: LevelData;
@@ -35,7 +36,8 @@ export class GameScene extends Phaser.Scene {
   private bgNear!: Phaser.GameObjects.TileSprite;
   private vignette!: Phaser.GameObjects.Image;
   private focusGlow!: Phaser.GameObjects.Arc;
-  private furyEyes: Phaser.GameObjects.Arc[] = [];
+  private furyEyes: Phaser.GameObjects.Ellipse[] = [];
+  private collapsingTerrain!: CollapsingTerrain;
   private hitstopUntil = 0;
   private pausedByPlayer = false;
   private drips: { x: number; top: number; floor: number }[] = [];
@@ -90,18 +92,20 @@ export class GameScene extends Phaser.Scene {
     // white gathering-light while channeling Focus
     this.focusGlow = this.add.circle(0, 0, 18, 0xe8f2ff, 0.3)
       .setBlendMode(Phaser.BlendModes.ADD).setDepth(5).setVisible(false);
-    // Fury of the Fallen: a faint ember in each eye once the charm is taken
-    this.furyEyes = [0, 1].map(() => this.add.circle(0, 0, 2.2, 0xff4530, 0.5)
+    // Fury of the Fallen: a burning ember filling each eye once the charm is taken
+    this.furyEyes = [0, 1].map(() => this.add.ellipse(0, 0, 4.6, 6.6, 0xff4530, 0.85)
       .setBlendMode(Phaser.BlendModes.ADD).setDepth(6).setVisible(false));
-    this.tweens.add({ targets: this.furyEyes, alpha: 0.22, duration: 900,
+    this.tweens.add({ targets: this.furyEyes, alpha: 0.5, duration: 900,
       yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.events.on('player-hurt', () => this.onPlayerHurt());
 
     this.enemies = this.add.group();
     this.pendingCaches = [];
-    const collapsing = new CollapsingFloor(this, this.player);
+    // the step-triggered floor is real terrain — seamless until it cracks
+    this.collapsingTerrain = new CollapsingTerrain(this, this.level.terrain, this.player);
     const beamFloor = new CollapsingFloor(this, this.player,
-      { stepTrigger: false, registryKey: 'beamFloorBroken' });
+      { stepTrigger: false, registryKey: 'beamFloorBroken',
+        texture: 'beamfloor', crackTexture: 'beamfloor-crack', tall: 1 });
     for (const o of this.level.objects) {
       if (o.type === 'crawlid')
         this.enemies.add(new Crawlid(this, o.x! + 12, o.y! + 8, this.level.terrain));
@@ -132,10 +136,10 @@ export class GameScene extends Phaser.Scene {
           tint: 0xffedbe, lifespan: 1600, frequency: 220,
         });
       }
-      if (o.type === 'collapse' && !this.registry.get('floorCollapsed'))
-        collapsing.addTile(o.x! + 8, o.y! + 8);
+      if (o.type === 'collapse')
+        this.collapsingTerrain.add(Math.round(o.x! / 16), Math.round(o.y! / 16));
       if (o.type === 'beamfloor' && !this.registry.get('beamFloorBroken'))
-        beamFloor.addTile(o.x! + 8, o.y! + 8);
+        beamFloor.addTile(o.x! + 8, o.y!);
       if (o.type === 'beam' && !this.registry.get('beamFloorBroken')) {
         // diagonal wooden strut: top-left against the wall, bottom-right on the floor
         const beam = this.physics.add.staticImage(o.x! + 12, o.y! + 32, 'beam');
@@ -143,6 +147,7 @@ export class GameScene extends Phaser.Scene {
         this.physics.add.overlap(this.nail, beam, () => {
           if (!this.nail.active || !beam.active) return;
           audio.hitEnemy();
+          this.nailStreak();
           beamFloor.collapse();
           // the strut slumps flat and splinters
           this.tweens.add({ targets: beam, angle: 40, y: beam.y + 14, alpha: 0,
@@ -168,7 +173,7 @@ export class GameScene extends Phaser.Scene {
           const cocoon = new LifebloodCocoon(this, o.x!, o.y!, id,
             this.player, this.enemies, this.level.terrain);
           this.physics.add.overlap(this.nail, cocoon, () => {
-            if (this.nail.active && cocoon.active) cocoon.burst();
+            if (this.nail.active && cocoon.active) { cocoon.burst(); this.nailStreak(); }
           });
         }
       }
@@ -182,17 +187,18 @@ export class GameScene extends Phaser.Scene {
           if (st.falling && this.player.takeDamage(st.x)) this.emitHp();
         });
         this.physics.add.overlap(this.nail, st, () => {
-          if (this.nail.active) st.hitByNail();
+          if (this.nail.active) { st.hitByNail(); this.nailStreak(); }
         });
       }
     }
+    this.collapsingTerrain.applyPersisted();
     this.physics.add.collider(this.enemies, this.level.terrain);
     this.physics.add.overlap(this.nail, this.enemies, (_n, e) => {
       if (!this.nail.active) return;
       const enemy = e as Enemy;
       const hasFury = (this.registry.get('hasFury') as boolean) ?? false;
       if (!enemy.hit(nailDamage(hasFury), this.player.x)) return;
-      nailSpark(this, this.nail.x, this.nail.y); // white star burst at the contact point
+      this.nailStreak(); // horizontal ray of light at the moment the blow lands
       this.hitstop(45); // the blow lands with a beat of stillness
       if (!(enemy instanceof Lifeseed)) this.player.gainSoul(); // seeds give no SOUL
       if (this.nail.dir === 'down') this.player.pogo();
@@ -221,7 +227,7 @@ export class GameScene extends Phaser.Scene {
       if (takenCaches.includes(id)) continue;
       const bug = new GeoCacheBug(this, c.x, c.y, id, this.level.terrain, this.geoGroup);
       this.physics.add.overlap(this.nail, bug, () => {
-        if (this.nail.active && bug.active) bug.hit(this.player.x, this.nail.swingId);
+        if (this.nail.active && bug.active) { bug.hit(this.player.x, this.nail.swingId); this.nailStreak(); }
       });
     }
 
@@ -271,6 +277,7 @@ export class GameScene extends Phaser.Scene {
         if (!this.nail.active || !this.shade?.active) return;
         const hasFury = (this.registry.get('hasFury') as boolean) ?? false;
         if (this.shade.hit(nailDamage(hasFury))) {
+          this.nailStreak();
           this.player.gainSoul();
           if (this.nail.dir === 'down') this.player.pogo();
           else if (this.nail.dir !== 'up') this.player.recoil();
@@ -404,6 +411,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.overlap(this.nail, wall, () => {
       if (!this.nail.active || !wall.active) return;
       wall.hit(this.player.x, this.nail.swingId);
+      this.nailStreak();
       this.hitstop(45);
       this.player.recoil();
     });
@@ -423,6 +431,18 @@ export class GameScene extends Phaser.Scene {
       .some(t => t.index === 17);
   }
 
+  private lastStreakSwing = -1;
+  /** One horizontal ray of light per swing, thrown out the instant a strike
+   *  connects with an enemy or object — deduped so overlap frames can't spam it. */
+  private nailStreak() {
+    if (this.nail.swingId === this.lastStreakSwing) return;
+    this.lastStreakSwing = this.nail.swingId;
+    const dir = this.nail.dir;
+    const facing = dir === 'left' ? -1 : 1;
+    const angle = dir === 'up' ? -90 : dir === 'down' ? 90 : 0;
+    slashStreak(this, this.nail.x, this.nail.y, facing, angle);
+  }
+
   update(time: number) {
     // hitstop holds the world still briefly, then hands physics back
     if (this.hitstopUntil > 0 && time >= this.hitstopUntil) {
@@ -437,6 +457,7 @@ export class GameScene extends Phaser.Scene {
       this.furyEyes[1].setVisible(true).setPosition(this.player.x + 3.5 * f, this.player.y - 1);
     }
     this.player.update(time);
+    this.collapsingTerrain.update();
     this.nail.follow();
     // left-ascent curtain: reveal near it, re-hide when away
     const curtainTarget = this.player.x < 24 * 16 ? 0 : 1;
